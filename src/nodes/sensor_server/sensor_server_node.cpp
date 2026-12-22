@@ -52,8 +52,8 @@ SensorServerNode::SensorServerNode(srf_engine::Context& context, std::string nam
 }
 
 SensorServerNode::~SensorServerNode() {
-  socket_.stop();  // first: its thread publishes through this node
-  shutdown();
+  shutdown();  // first: the closed connection is no fault to report
+  socket_.stop();
 }
 
 void SensorServerNode::read_messages() {

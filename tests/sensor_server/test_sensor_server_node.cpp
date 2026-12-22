@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -236,4 +237,25 @@ SRF_TEST(sensor_server_node_ends_quickly) {
     begin = std::chrono::steady_clock::now();
   }
   CHECK(std::chrono::steady_clock::now() - begin < std::chrono::milliseconds(500));
+}
+
+SRF_TEST(sensor_server_node_reports_no_fault_while_it_shuts_down) {
+  for (int i = 0; i < 10; ++i) {  // the moment is short
+    const FakePhone phone([](const Connection& connection, int) { stream(connection, 200.0); });
+    srf_engine::Context context;
+    std::atomic<bool> running{false};
+    std::atomic<int> faults{0};
+    const auto health = context.topics().subscribe<msgs::DiagnosticArray>("diagnostics", [&](const msgs::DiagnosticArray& m) {
+      for (const auto& status : m.status) {
+        if (status.name != "Android") continue;
+        if (running && status.level == 2) ++faults;
+        if (status.message == "ok") running = true;
+      }
+    });
+    {
+      const android_srf::SensorServerNode node(context, "sensor_server", {{"port", static_cast<std::int64_t>(phone.port)}, {"diagnostics_period", 0.0002}, {"data_timeout", 60.0}});
+      CHECK(wait_for([&] { return running.load(); }));
+    }
+    CHECK_EQ(0, faults.load());
+  }
 }
