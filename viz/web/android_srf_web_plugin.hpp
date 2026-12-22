@@ -6,18 +6,23 @@
 
 namespace android_srf::viz {
 
-// Android panel for the web viewer: the browser module /plugins/android.js (this repo's viz/web/www, which
-// configure() adds to the gateway's static folders) shows the phone's diagnostics status — level, message,
-// IMU rate, orientation, turning speed, acceleration, bad messages, sample age (diagnostics is forwarded by the gateway
-// by default) — and an on/off button for the IMU, which sets the node's enable_imu parameter (params/set).
-// Names other than the defaults reach the module as ?status= · ?node=.
+// Android for the web viewer: the browser module /plugins/android.js (this repo's viz/web/www, which configure() adds to the gateway's
+// static folders). Main tab "Android": live graphs and attitude. Right panel "Android": the diagnostics status, then the settings
+// (params/set). See README "Viewer plugins". The topics are forwarded to the browser. Names other than the defaults reach the module as
+// ?status= · ?node= · ?imu= · ?gps=.
 class AndroidWebPlugin final : public srf_viz::web::VizWebPlugin {
  public:
-  explicit AndroidWebPlugin(const std::string& status_name = "Android", const std::string& node = "sensor_server");
+  explicit AndroidWebPlugin(const std::string& status_name = "Android", const std::string& node = "sensor_server",
+                           std::string imu_topic = "imu/data", std::string gps_topic = "gps/fix");
   void configure(srf_viz::web::VizWebHost& host) override;
+
+ private:
+  std::string imu_topic_;
+  std::string gps_topic_;
 };
 
 // Adds the plugin as "android".
-void register_web_plugin(srf_viz::web::VizWebPluginRegistry& registry, std::string status_name = "Android", std::string node = "sensor_server");
+void register_web_plugin(srf_viz::web::VizWebPluginRegistry& registry, std::string status_name = "Android", std::string node = "sensor_server",
+                         std::string imu_topic = "imu/data", std::string gps_topic = "gps/fix");
 
 }  // namespace android_srf::viz

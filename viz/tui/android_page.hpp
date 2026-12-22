@@ -1,5 +1,5 @@
 #pragma once
-// Android 탭 (Menu): 가운데 큰 보기 = 보는 로봇의 Android 진단 값 (3 초 넘게 소식이 없으면 "데이터 없음"). 메뉴 = IMU 켜고 끄기 (노드 파라미터 enable_imu).
+// Android 탭 (Menu): 가운데 큰 보기 = 보는 로봇의 Android 진단 값 (3 초 넘게 소식이 없으면 "데이터 없음"). 메뉴 = 데이터마다 켜고 끄기 (노드 파라미터 enable_*).
 #include <string>
 
 #include "srf_viz/core/lifetime.hpp"
@@ -20,7 +20,7 @@ class AndroidPage final : public srf_viz::tui::Menu {
   [[nodiscard]] srf_viz::tui::Lines center_lines() override;
 
  private:
-  void enable_imu(bool on);
+  void enable(const std::string& parameter, const std::string& label, bool on);
 
   const srf_viz::core::DeviceStatus& status_;
   srf_viz::tui::App& app_;

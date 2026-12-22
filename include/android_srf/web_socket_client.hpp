@@ -27,10 +27,11 @@ class WebSocketClient {
   WebSocketClient(const WebSocketClient&) = delete;
   WebSocketClient& operator=(const WebSocketClient&) = delete;
 
+  [[nodiscard]] const Options& options() const { return options_; }
   void start(Path path, Session session);
   void stop();
   // For the session only: waits for one text message (binary ones are skipped, pings are answered).
-  // false = closed, silent for 3 s, broken, or stop()
+  // false = closed, silent for 3 s (no answer to pings either), broken, or stop()
   [[nodiscard]] bool read(std::string& message);
   // For the session only: the code the app closed this connection with, 0 = it did not say
   [[nodiscard]] int close_code() const { return close_code_; }

@@ -2,6 +2,7 @@
 #include <chrono>
 #include <thread>
 
+#include "core/android_report.hpp"
 #include "tui/android_plugin.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
@@ -76,4 +77,21 @@ SRF_TEST(android_screen_switches_a_topic_through_the_node_parameter) {
   };
   press_until("off", "IMU — ○ 꺼짐", true);
   press_until("200.0", "IMU — ● 켜짐", false);
+}
+
+SRF_TEST(android_tab_says_why_there_is_nothing_to_see) {
+  using android_srf::viz::trouble;
+  const auto has = [](const std::string& text, const char* what) { return text.find(what) != std::string::npos; };
+  CHECK(has(trouble(std::nullopt, "Android", "sensor_server"), "sensor_server 노드가 켜져 있는지"));
+  msgs::DiagnosticStatus status;
+  status.level = 2;
+  status.message = "plug it in";
+  status.values = {{"connected", "false"}};
+  CHECK(has(trouble(status, "Android", "sensor_server"), "연결 안 됨 — plug it in"));
+  status.values = {{"connected", "true"}, {"imu_rate", "off"}};
+  CHECK(has(trouble(status, "Android", "sensor_server"), "imu 단추로 켠다"));
+  status.values[1].value = "0.0";
+  CHECK(has(trouble(status, "Android", "sensor_server"), "plug it in"));  // the node's own words
+  status.values[1].value = "99.8";
+  CHECK(trouble(status, "Android", "sensor_server").empty());
 }

@@ -170,6 +170,68 @@ SRF_TEST(sensor_server_node_switches_the_imu_off_and_on_while_it_runs) {
   CHECK_EQ(std::size_t{1}, phone.requests().size());                            // the same connection
 }
 
+SRF_TEST(sensor_server_node_opens_the_gps_only_while_it_is_enabled) {
+  using namespace srf_engine::msgs::rcl_interfaces;
+  std::atomic<int> open{0};
+  const FakePhone phone([&open](const Connection& connection, int) {
+    if (connection.path != "/gps") return stream(connection, 200.0);
+    ++open;
+    for (int i = 0; !connection.done(); ++i) {
+      if (!connection.send(text(android_srf::sim::sensor_server::fix(kStart + i * 20'000'000LL, {45.5, 10.25, 120.0}, {3.0, 6.0})))) break;
+      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    --open;
+  });
+  srf_engine::Context context;
+  const Watch watch(context);
+  std::mutex mutex;
+  std::vector<msgs::NavSatFix> fixes;
+  const auto gps = context.topics().subscribe<msgs::NavSatFix>("gps/fix", [&](const msgs::NavSatFix& m) {
+    std::lock_guard<std::mutex> lock(mutex);
+    fixes.push_back(m);
+  });
+  const auto count = [&] {
+    std::lock_guard<std::mutex> lock(mutex);
+    return fixes.size();
+  };
+  const android_srf::SensorServerNode node(context, "sensor_server", parameters(phone));
+  const auto enable = [&](bool on) {
+    SetParametersRequest request;
+    request.parameters.push_back({"enable_gps", srf_engine::parameter_value_message(srf_engine::ParamValue{on})});
+    const auto response = context.services().call<SetParametersRequest, SetParametersResponse>("sensor_server/set_parameters", request);
+    CHECK(response.results.size() == 1 && response.results[0].successful);
+  };
+  CHECK(wait_for([&] { return watch.imus().size() > 20 && watch.value("gps_rate") == "off"; }));
+  CHECK_EQ(std::size_t{1}, phone.requests().size());  // where somebody is goes out only when asked for
+  enable(true);
+  CHECK(wait_for([&] { return count() > 5 && watch.says("ok") && watch.value("gps_rate") != "off"; }));
+  {
+    std::lock_guard<std::mutex> lock(mutex);
+    CHECK_NEAR(45.5, fixes.back().latitude, 1e-9);
+    CHECK_EQ(std::string("gps"), fixes.back().header.frame_id);
+    CHECK(std::abs(fixes.back().header.stamp - context.now()) < 4.0);  // this computer's clock
+  }
+  enable(false);
+  CHECK(wait_for([&] { return open == 0 && watch.value("gps_rate") == "off"; }));  // the phone's GPS may rest
+  const auto before = count();
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  CHECK_EQ(before, count());
+}
+
+SRF_TEST(sensor_server_node_says_why_there_is_no_gps) {
+  const FakePhone phone([](const Connection& connection, int) {
+    if (connection.path != "/gps") return stream(connection, 200.0);
+    (void)connection.send(close_frame(4009, "Location permission required"));
+  });
+  srf_engine::Context context;
+  const Watch watch(context);
+  auto all = parameters(phone);
+  all["enable_gps"] = true;
+  const android_srf::SensorServerNode node(context, "sensor_server", all);
+  CHECK(wait_for([&] { return watch.says("connected, but no gps - the app closed the connection (4009: Location permission required)"); }));
+  CHECK(!watch.imus().empty());
+}
+
 SRF_TEST(sensor_server_node_connects_again) {
   const FakePhone phone([](const Connection& connection, int number) {
     if (number == 0) {

@@ -59,3 +59,26 @@ SRF_TEST(sensor_server_refuses_what_cannot_be) {
   CHECK(!server::parse("{\"type\":\"android.sensor.gyroscope\",\"timestamp\":5,\"values\":3}"));
   CHECK(!server::parse(std::string(60000, '[')));
 }
+
+SRF_TEST(sensor_server_fixes_are_decoded) {
+  using srf_engine::msgs::NavSatFix;
+  const auto fix = server::parse_gps(android_srf::sim::sensor_server::fix(5'500'000'000, {45.5, -10.25, 120.0}, {1.51 * 3.0, 6.0}));
+  CHECK(fix.has_value());
+  if (fix) {
+    CHECK_NEAR(5.5, fix->header.stamp, 1e-9);
+    CHECK_NEAR(45.5, fix->latitude, 1e-9);
+    CHECK_NEAR(-10.25, fix->longitude, 1e-9);
+    CHECK_NEAR(120.0, fix->altitude, 1e-9);
+    CHECK_EQ(0, int{fix->status.status});
+    CHECK_EQ(int{NavSatFix::COVARIANCE_TYPE_APPROXIMATED}, int{fix->position_covariance_type});
+    CHECK_NEAR(9.0, fix->position_covariance[0], 1e-9);
+    CHECK_NEAR(9.0, fix->position_covariance[4], 1e-9);
+    CHECK_NEAR(36.0, fix->position_covariance[8], 1e-9);
+  }
+  const auto old = server::parse_gps("{\"latitude\":1,\"longitude\":2,\"accuracy\":1.51}");  // Android before 8
+  CHECK(old && old->header.stamp == 0.0 && std::isnan(old->altitude) && std::abs(old->position_covariance[8] - 4.0) < 1e-9);
+  const auto vague = server::parse_gps("{\"latitude\":1,\"longitude\":2,\"accuracy\":0}");
+  CHECK(vague && vague->position_covariance_type == NavSatFix::COVARIANCE_TYPE_UNKNOWN);
+  for (const std::string wrong : {"", "[]", "{\"latitude\":1}", "{\"latitude\":91,\"longitude\":2}", "{\"latitude\":1,\"longitude\":-180.5}", "{\"latitude\":\"1\",\"longitude\":2}"})
+    CHECK(!server::parse_gps(wrong));
+}

@@ -46,6 +46,7 @@ class FakePhone {
   class Connection {
    public:
     Connection(int fd, const std::atomic<bool>& done) : fd_(fd), done_(done) {}
+    std::string path;  // what the client asked for
     [[nodiscard]] bool send(const std::string& bytes) const {
 #ifdef MSG_NOSIGNAL
       constexpr int kFlags = MSG_NOSIGNAL;
@@ -111,6 +112,7 @@ class FakePhone {
   ~FakePhone() {
     done_ = true;
     thread_.join();
+    for (auto& thread : connections_) thread.join();
     ::close(server_);
   }
   FakePhone(const FakePhone&) = delete;
@@ -135,25 +137,30 @@ class FakePhone {
       pollfd one{server_, POLLIN, 0};
       if (::poll(&one, 1, 20) <= 0) continue;
       const int fd = ::accept(server_, nullptr, nullptr);
-#ifdef SO_NOSIGPIPE  // macOS
-      const int on = 1;
-      (void)::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
-#endif
-      const Connection connection(fd, done_);
-      std::string head;
-      while (head.find("\r\n\r\n") == std::string::npos) {
-        const std::string byte = connection.bytes(1);
-        if (byte.empty()) break;
-        head += byte;
-      }
-      {
-        std::lock_guard<std::mutex> lock(mutex_);
-        requests_.push_back(head.substr(0, head.find("\r\n")));
-      }
-      const auto key = head.find("Sec-WebSocket-Key: ");
-      if (key != std::string::npos && connection.send(answer_(head.substr(key + 19, head.find("\r\n", key) - key - 19)))) app_(connection, number++);
-      ::close(fd);
+      if (fd >= 0) connections_.emplace_back([this, fd, n = number++] { talk(fd, n); });
     }
+  }
+  void talk(int fd, int number) {  // a thread for each connection
+#ifdef SO_NOSIGPIPE  // macOS
+    const int on = 1;
+    (void)::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
+#endif
+    Connection connection(fd, done_);
+    std::string head;
+    while (head.find("\r\n\r\n") == std::string::npos) {
+      const std::string byte = connection.bytes(1);
+      if (byte.empty()) break;
+      head += byte;
+    }
+    const std::string request = head.substr(0, head.find("\r\n"));
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      requests_.push_back(request);
+    }
+    if (const auto from = request.find(' '); from != std::string::npos) connection.path = request.substr(from + 1, request.rfind(' ') - from - 1);
+    const auto key = head.find("Sec-WebSocket-Key: ");
+    if (key != std::string::npos && connection.send(answer_(head.substr(key + 19, head.find("\r\n", key) - key - 19)))) app_(connection, number);
+    ::close(fd);
   }
 
   const App app_;
@@ -162,6 +169,7 @@ class FakePhone {
   mutable std::mutex mutex_;
   std::vector<std::string> requests_;  // (mutex_)
   std::atomic<bool> done_{false};
+  std::vector<std::thread> connections_;  // (thread_)
   std::thread thread_;
 };
 

@@ -43,7 +43,8 @@ ROS 2 스타일의 C++ 로보틱스 프레임워크 [srf](https://github.com/doo
 | 데이터 | Topic (기본값) | 타입 | Frame | 빠르기 | 내는 때 |
 |---|---|---|---|---|---|
 | IMU: 자이로, 가속도, 방향 | `imu/data` | `Imu` | `imu_link` | 앱에서 정한 대로, 자이로 측정값 하나에 메시지 하나 | `enable_imu` (**기본으로 켜짐**) |
-| 자기장, 기압, GPS | — | — | — | — | 지원 안 함: srf-engine 에 아직 `MagneticField`, `FluidPressure`, `NavSatFix` 메시지가 없습니다 |
+| GPS | `gps/fix` | `NavSatFix` | `gps` | 하늘이 트인 곳에서 1 Hz 쯤 | `enable_gps` (기본으로 꺼짐: 어디 있는지 드러납니다) |
+| 자기장, 기압 | — | — | — | — | 지원 안 함: srf-engine 에 아직 `MagneticField`, `FluidPressure` 메시지가 없습니다 |
 
 가짜 폰이 200 Hz 로 보낼 때 (센서마다 따로 오므로 1초에 메시지 600 개) 하나도 빠지지 않습니다.
 
@@ -59,10 +60,10 @@ ROS 2 스타일의 C++ 로보틱스 프레임워크 [srf](https://github.com/doo
 
 ### 1. 준비물
 
-CMake 3.25 이상, C++20 컴파일러, git, zlib (srf-engine 용). 드라이버 자체는 POSIX 소켓만 씁니다.
+CMake 3.25 이상, C++20 컴파일러, git, zlib · zstd (srf-engine 용). 드라이버 자체는 POSIX 소켓만 씁니다.
 
-- **Ubuntu** — 패키지 `build-essential`, `cmake`, `git`, `zlib1g-dev`, 그리고 USB 로 이을 폰을 위한 `adb`.
-- **macOS** — Xcode Command Line Tools 와 CMake, 그리고 `adb` 를 위한 [안드로이드 platform tools](https://developer.android.com/tools/releases/platform-tools).
+- **Ubuntu** — 패키지 `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libzstd-dev`, 그리고 USB 로 이을 폰을 위한 `adb`.
+- **macOS** — Xcode Command Line Tools, CMake, `zstd`, 그리고 `adb` 를 위한 [안드로이드 platform tools](https://developer.android.com/tools/releases/platform-tools).
 
 ### 2. 소스 받기
 
@@ -98,7 +99,7 @@ ctest --test-dir build --output-on-failure
 SRF_TEST_FILTER=sensor_server_node ./build/android_srf_tests
 ```
 
-`SensorServerNode` 를 가짜 폰 ([sim/include/android_srf/sim/fake_phone.hpp](sim/include/android_srf/sim/fake_phone.hpp), WebSocket 서버) 에 연결해 돌립니다. IMU 를 내는지, 200 Hz 에서 하나도 안 빠지는지, 도는 동안 꺼지고 켜지는지, 끊기면 다시 붙는지, 방향 센서 없이도 되는지, 잘못된 것을 알려 주는지, 바로 끝나는지 확인합니다. `[ OK ] sensor_server_node_…` 여덟 줄과 잰 도착 간격, `all tests passed (8 ran)` 이 나와야 합니다. 폰이 있으면 [폰에서 할 일](#폰에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 node 를 만드세요.
+`SensorServerNode` 를 가짜 폰 ([sim/include/android_srf/sim/fake_phone.hpp](sim/include/android_srf/sim/fake_phone.hpp), WebSocket 서버) 에 연결해 돌립니다. IMU 를 내는지, 200 Hz 에서 하나도 안 빠지는지, 도는 동안 꺼지고 켜지는지, GPS 는 켠 동안만 여는지, 끊기면 다시 붙는지, 방향 센서 없이도 되는지, 잘못된 것을 알려 주는지, 바로 끝나는지 확인합니다. `[ OK ] sensor_server_node_…` 열 줄과 잰 도착 간격, `all tests passed (10 ran)` 이 나와야 합니다. 폰이 있으면 [폰에서 할 일](#폰에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 node 를 만드세요.
 
 ### 7. 내 프로젝트에서 사용하기
 
@@ -139,7 +140,9 @@ target_link_libraries(my_robot PRIVATE android_srf::android_srf)
 | `the app closed the connection (4004: Server stopped)` | START 를 누르세요. node 가 1초마다 다시 시도합니다. |
 | `the app closed the connection or sent nothing for 3 s - …` | 앱이 돌고 있는지, 안드로이드가 배터리를 아끼려고 멈추지 않았는지 보세요. |
 | `messages with an unexpected form are dropped (bad_messages)` | `no … data` 와 같이 나오면 폰이 아니라 srf 의 웹 뷰어가 이 포트 (8080) 를 쓰고 있는 것입니다. 이 컴퓨터 쪽 포트를 바꾸세요: [폰에서 할 일](#폰에서-할-일). 아니면 앱이 이 드라이버가 모르는 꼴로 보내는 것입니다. 앱 버전과 폰 기종을 적어 issue 를 열어 주세요. |
-| `connected, everything is off` | 고장이 아닙니다: `enable_imu` 가 false 입니다. |
+| `connected, everything is off` | 고장이 아닙니다: `enable_imu` 와 `enable_gps` 가 false 입니다. |
+| `connected, but no gps - the app closed the connection (…)` | 폰 설정에서 앱의 위치 권한을 허락하세요. |
+| `connected, but no gps fix - …` | 폰의 위치 기능을 켜고 밖으로 나가세요. 마지막 위치에서 11초 지나면 나옵니다. |
 
 빌드:
 
@@ -162,20 +165,22 @@ android_srf::SensorServerNode phone(context, "sensor_server", {{"host", std::str
 | Node parameter | 기본값 | 의미 |
 |---|---|---|
 | `enable_imu` | `true` | IMU 를 낸다. 실행 중 변경 가능 |
+| `enable_gps` | `false` | 위치를 낸다. 켜면 앱이 폰의 GPS 를 켜고, 끄면 그 연결을 닫습니다. 실행 중 변경 가능 |
 | `host` | `127.0.0.1` | IPv4 주소: `adb forward` 면 이 값, 와이파이면 폰의 주소 (읽기 전용) |
 | `port` | `8080` | 앱의 포트, `adb forward` 면 이 컴퓨터 쪽 포트 (읽기 전용) |
 | `imu_topic` | `imu/data` | topic 이름 (읽기 전용) |
 | `imu_frame` | `imu_link` | IMU 의 frame (읽기 전용) |
+| `gps_topic` / `gps_frame` | `gps/fix` / `gps` | 위치의 topic 과 frame (읽기 전용) |
 | `diagnostics_period` / `data_timeout` | `1.0` / `1.0` s | 상태 보고 간격. 이만큼 데이터가 없으면 상태가 경고입니다. 실행 중 변경 가능 |
 | `diagnostics_name` | `Android` | `diagnostics` 상태에 쓰이는 이름. 실행 중 변경 가능 |
 
-node 는 자기 상태를 1초마다 `diagnostics` 로 publish 합니다: connected, imu_rate (Hz, 끄면 `off`), orientation (`on`, 폰에 그 센서가 없으면 `none`), bad_messages, sample_age (s), angular_speed (°/s), acceleration (벡터의 길이, 가만히 있으면 약 9.8).
+node 는 자기 상태를 1초마다 `diagnostics` 로 publish 합니다: connected, imu_rate · gps_rate (Hz, 끄면 `off`), orientation (`on`, 폰에 그 센서가 없으면 `none`), bad_messages, sample_age (s), clock_offset (s: `header.stamp` 에서 폰의 원래 시각을 뺀 것), angular_speed (°/s), acceleration (벡터의 길이, 가만히 있으면 약 9.8).
 
 ### topic 켜고 끄기
 
 `imu/data` 는 node 가 도는 동안 표준 parameter service `<node>/set_parameters` 로 켜고 끌 수 있습니다. 꺼진 동안 온 메시지는 해석하지 않고 버립니다. 연결은 그대로라 다시 켜면 바로 나오고, 끈 것을 고장으로 알리지 않습니다. 폰은 계속 재고 보냅니다. 폰의 배터리를 아끼려면 앱에서 STOP 을 누르거나 node 를 없애세요.
 
-- 뷰어에서: Android 패널의 버튼 (웹, Qt) 이나 Android 화면에서 `1` 과 Enter (터미널) — [뷰어 플러그인](#뷰어-플러그인) 참고.
+- 뷰어에서: Android 패널의 버튼 (웹, Qt) 이나 Android 화면에서 `1` · `2` 와 Enter (터미널) — [뷰어 플러그인](#뷰어-플러그인) 참고.
 - 코드에서 (같은 머신이든 다른 머신이든):
 
 ```cpp
@@ -234,21 +239,26 @@ node 는 `ws://<host>:<port>/sensors/connect?types=["android.sensor.gyroscope","
 | 축 | 폰을 원래 자세로 들었을 때 x 는 화면 오른쪽, y 는 위쪽, z 는 화면에서 나오는 쪽. 화면 그림이 돌아가도 바뀌지 않습니다. 태블릿은 원래 자세가 가로인 것이 많습니다 ([센서 좌표계](https://developer.android.com/develop/sensors-and-location/sensors/sensors_overview#sensors-coords)) | — |
 | 방향 | x = 동, y = 자북, z = 위를 기준으로 한 폰의 단위 쿼터니언 x y z w (`TYPE_ROTATION_VECTOR`). w 는 Android 4.3 전에는 없을 수 있고, 그때는 나머지 셋으로 계산합니다. 다섯째 값 (방위 오차 추정, rad, -1 = 모름) 은 `Imu` 에 방위 오차만 적을 자리가 없어 쓰지 않습니다 | 로봇 위에서 나침반이 얼마나 맞는지 |
 | 시계 | 폰이 켜진 뒤의 나노초, 잠든 시간 포함 (`timestamp`, `elapsedRealtimeNanos()` 와 같은 기준) | 그 폰의 센서 셋이 모두 이 약속을 지키는지. 안 지키는 센서의 값은 빠집니다 (-1) |
+| GPS | 위도, 경도, 타원체 위 고도, 참 위치가 68 % 로 그 안에 있는 거리, `elapsedRealtimeNanos` ([Location](https://developer.android.com/reference/android/location/Location)). `/gps` 경로에서 위치마다 메시지 하나 ([wiki](https://github.com/umer0586/SensorServer/wiki/Getting-Data-From-GPS)) | 공분산: 그 성질을 가진 정규 분포로 봅니다. 고도의 오차가 없으면 옆 오차의 두 배로 봅니다. 시각은 위치가 가장 빨리 온 때의 지연만큼 늦습니다 |
 | 빠르기 | 설정은 희망입니다. 앱은 200 Hz 까지 받고, 더 빠르려면 권한이 있어야 하는데 이 앱에는 있습니다 ([빈도 제한](https://developer.android.com/develop/sensors-and-location/sensors/sensors_overview#sensors-rate-limiting)) | 그 폰이 실제로 내는 빠르기 |
 
-맞지 않는 것은 버립니다: JSON 이 아니거나 이 센서들이 아닌 메시지, 값이 3 개보다 적은 것, 숫자가 아니거나 ±10⁶ 을 넘는 값, 시각이 없는 것, 길이가 1 이 아닌 rotation vector. 두 번 온 측정값은 한 번만 씁니다.
+맞지 않는 것은 버립니다: JSON 이 아니거나 이 센서들이 아닌 메시지, 값이 3 개보다 적은 것, 숫자가 아니거나 ±10⁶ 을 넘는 값, 시각이 없는 것, 길이가 1 이 아닌 rotation vector, 지구에 없는 위치. 두 번 온 측정값은 한 번만 씁니다.
 
 ## 뷰어 플러그인
 
-[srf-viz](https://github.com/dooboostore-robotics/srf-viz) 뷰어 (Qt, 터미널, 웹) 용 선택 패널로, 폰의 `diagnostics` 상태를 보여 줍니다: 레벨과 메시지, **IMU 초당 횟수, 도는 빠르기, 가속도**, 방향이 있는지, 깨진 메시지 수, 값의 나이. IMU 를 켜고 끄는 스위치도 있습니다 (node 의 `enable_imu` parameter). 3초 동안 아무것도 오지 않으면 "no data" 로 표시합니다. 패널은 topic 과 parameter service 만 쓰고 장치에는 손대지 않으므로, 다른 머신의 뷰어에서도 동작합니다.
+[srf-viz](https://github.com/dooboostore-robotics/srf-viz) 뷰어용 선택 플러그인입니다. topic 과 parameter service 만 쓰고 장치에는 손대지 않으므로, 다른 머신의 뷰어에서도 동작합니다. 3초 동안 아무것도 오지 않으면 "no data" 로 표시합니다.
+
+- **메인 탭** (웹, Qt) — 시간 축 하나를 같이 쓰는 실시간 그래프입니다 (10 · 30 · 60 초, 멈춤 단추): 가속도, 도는 빠르기, 방향 (x 빨강, y 초록, z 파랑), 데이터마다 초당 횟수, 그리고 위치가 잡히면 GPS 오차. 데이터가 빈 곳은 잇지 않고 비워 둡니다. 그래프에 마우스를 대거나 ← → 를 누르면 그때의 값을 읽습니다. 옆에는 폰의 지금 자세가 나옵니다. 그릴 것이 없으면 왜 없는지와 할 일을 알려 줍니다.
+- **오른쪽 패널** (웹, Qt) — 상태: 레벨과 메시지, 초당 횟수, 도는 빠르기, 가속도, 깨진 메시지 수, 값의 나이, 시계 차이, 위치. 그 아래 설정: 읽을 topic (로봇이 내는 것 가운데 고르거나 직접 적습니다. 다음에도 남습니다) 과 데이터마다 켜고 끄는 스위치 (node 의 `enable_*` parameter).
+- **터미널** — 같은 상태 (위치는 빼고) 와 스위치가 있는 화면 하나. 그래프는 없습니다.
 
 | 뷰어 | 라이브러리 (`viz/`) | 뷰어 main 에서 등록 | Plugin id |
 |---|---|---|---|
-| Qt | `android_srf::viz_qt` (`viz/qt/android_srf_qt_plugin.hpp`) | `android_srf::viz::register_qt_plugin(registry);` | `android` (dock "Android") |
+| Qt | `android_srf::viz_qt` (`viz/qt/android_srf_qt_plugin.hpp`) | `android_srf::viz::register_qt_plugin(registry);` | `android` (탭과 dock "Android") |
 | 터미널 | `android_srf::viz_tui` (`viz/tui/android_plugin.hpp`) | `registry.add("android", [] { return std::make_unique<android_srf::viz::AndroidTuiPlugin>(); });` | `android` (메인 메뉴, 키 `x` → "Android" 화면) |
-| 웹 | `android_srf::viz_web` (`viz/web/android_srf_web_plugin.hpp`) | `android_srf::viz::register_web_plugin(registry);` | `android` (panel "Android") |
+| 웹 | `android_srf::viz_web` (`viz/web/android_srf_web_plugin.hpp`) | `android_srf::viz::register_web_plugin(registry);` | `android` (탭과 panel "Android") |
 
-각 `register_*_plugin` 과 `AndroidTuiPlugin` 은 이름 둘을 선택 인자로 받습니다: node 의 `diagnostics_name` (기본값 `"Android"`) 과 스위치가 쓸 node 이름 (기본값 `"sensor_server"`)입니다. 웹 플러그인의 `configure()` 가 이 저장소의 `viz/web/www` (`plugins/android.js` 가 들어 있음) 를 gateway 의 정적 폴더에 추가하므로, 앱에 JS 를 복사할 필요가 없습니다.
+각 `register_*_plugin` 과 `AndroidTuiPlugin` 은 이름 둘을 선택 인자로 받습니다: node 의 `diagnostics_name` (기본값 `"Android"`) 과 스위치가 쓸 node 이름 (기본값 `"sensor_server"`)입니다. Qt 와 웹은 처음에 읽을 topic (`imu/data`, `gps/fix`) 도 받습니다. 사용자가 패널에서 고른 것이 이깁니다. 웹 플러그인의 `configure()` 가 이 저장소의 `viz/web/www` (`plugins/android.js` 가 들어 있음) 를 gateway 의 정적 폴더에 추가하므로, 앱에 JS 를 복사할 필요가 없습니다.
 
 각 라이브러리는 해당 srf-viz target (`srf_viz::qt`, `srf_viz::tui`, `srf_viz::web`) 이 있을 때만 빌드됩니다. 앱 뷰어가 직접 `viz/` 를 추가합니다 — 여러 번 추가해도 안전합니다:
 
@@ -261,7 +271,7 @@ target_link_libraries(my_viz_web PRIVATE android_srf::viz_web)   # 또는 androi
 
 ## 시뮬레이터
 
-`sim/` 에는 [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 용 폰 `android_srf::sim::SimulatedSensorServer` 이 있습니다. 시뮬레이션의 로봇에 붙어 앱과 같은 방식으로 IMU 를 보내므로 (127.0.0.1 의 WebSocket 서버가 보내는 JSON) 진짜 `SensorServerNode` 가 거기에 연결합니다: 프로토콜 · 시계 맞추기 · 다시 연결하기 · 켜고 끄기가 모두 진짜와 같습니다. IMU 만 보냅니다.
+`sim/` 에는 [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 용 폰 `android_srf::sim::SimulatedSensorServer` 이 있습니다. 시뮬레이션의 로봇에 붙어 앱과 같은 방식으로 IMU 를 보내므로 (127.0.0.1 의 WebSocket 서버가 보내는 JSON) 진짜 `SensorServerNode` 가 거기에 연결합니다: 프로토콜 · 시계 맞추기 · 다시 연결하기 · 켜고 끄기가 모두 진짜와 같습니다. IMU 와, 따로 둔 연결로 1초마다 GPS 위치를 보냅니다.
 
 ```cmake
 add_subdirectory(<path>/android-srf/sim ${CMAKE_CURRENT_BINARY_DIR}/android_srf_sim)  # srf-simulator 다음에
@@ -289,6 +299,7 @@ android_srf::SensorServerNode node(context, "sensor_server", {{"port", phone.por
 | 지연 | 3 ms + 흔들림 (σ 2 ms), 다만 시뮬레이션 한 걸음 (10 ms) 보다 짧지 않음 | 가정 |
 | 가속도의 중력 | 들어 있음 | Android 의 `TYPE_ACCELEROMETER` |
 | 방향 | 기울기는 참값, 방위는 일정한 오차 (σ 10°). 월드의 x 가 동쪽, y 가 북쪽 | 가정 |
+| GPS | 로봇의 참 위치를 `options.gps_origin` (북위 45°, 동경 10°, 100 m) 둘레에 놓은 것. 오차는 1분쯤에 걸쳐 떠돈다: 옆으로 σ 3 m, 위로 6 m | 가정: 하늘이 트인 곳 |
 
 모두 옵션입니다 (`options.phone`: srf-simulator 의 `sensors/phone_imu.hpp`). `noisy = false` 면 잡음이 꺼집니다. seed 가 같으면 값도 같습니다. `imu/data` 의 시각은 0.3 배속에서 5 배속까지 늘 10 ms 늦었습니다. 20 배속에서는 컴퓨터가 50 ms 만 멈칫해도 node 에게는 1 초라 시각 하나가 튈 수 있습니다. `sim/` 은 srf-simulator 에 그 헤더가 있을 때만 빌드됩니다.
 

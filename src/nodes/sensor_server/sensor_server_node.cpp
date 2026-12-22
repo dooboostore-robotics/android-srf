@@ -16,6 +16,7 @@ using sensor_server::Sensor;
 namespace {
 constexpr std::array<const char*, sensor_server::kSensors> kNames{"gyroscope", "accelerometer", "rotation vector"};  // Sensor
 constexpr int kNoSuchSensor = 4001;  // the code the app closes a connection with
+constexpr double kGpsPause = 10.0;   // s that a fix may take longer than other data: one comes in a second, and the first one takes a while
 constexpr double kSlow = 50.0;       // Hz: below this someone forgot the app's Sampling Rate (5 Hz when it is installed)
 
 const srf_engine::msgs::rcl_interfaces::ParameterDescriptor& read_only() {
@@ -38,8 +39,11 @@ SensorServerNode::SensorServerNode(srf_engine::Context& context, std::string nam
       })),
       imu_topic_(declare_parameter<std::string>("imu_topic", "imu/data", read_only()).value()),
       imu_frame_(declare_parameter<std::string>("imu_frame", "imu_link", read_only()).value()),
+      gps_topic_(declare_parameter<std::string>("gps_topic", "gps/fix", read_only()).value()),
+      gps_frame_(declare_parameter<std::string>("gps_frame", "gps", read_only()).value()),
       socket_({declare_parameter<std::string>("host", "127.0.0.1", read_only()).value(),
-               static_cast<int>(declare_parameter<std::int64_t>("port", 8080, read_only(), [](const std::int64_t& port) { return port > 0 && port < 65536; }).value())}) {
+               static_cast<int>(declare_parameter<std::int64_t>("port", 8080, read_only(), [](const std::int64_t& port) { return port > 0 && port < 65536; }).value())}),
+      gps_socket_(socket_.options()) {
   const double period = declare_parameter<double>("diagnostics_period", 1.0, positive, [this](const double& value) {
     diagnostics_timer_.cancel();
     diagnostics_timer_ = create_timer(value, [this] { publish_diagnostics(); });
@@ -48,12 +52,46 @@ SensorServerNode::SensorServerNode(srf_engine::Context& context, std::string nam
   diagnostics_name_ = declare_parameter<std::string>("diagnostics_name", "Android");
   reported_at_ = now();
   socket_.start([this] { return sensor_server::path(orientation_); }, [this] { read_messages(); });
+  enable_gps_ = declare_parameter<bool>("enable_gps", false, nullptr, [this](const bool& on) { switch_gps(on); });
+  if (enable_gps_) switch_gps(true);
   diagnostics_timer_ = create_timer(period, [this] { publish_diagnostics(); });
 }
 
 SensorServerNode::~SensorServerNode() {
   shutdown();  // first: the closed connection is no fault to report
+  switch_gps(false);
   socket_.stop();
+}
+
+void SensorServerNode::switch_gps(bool on) {
+  std::lock_guard<std::mutex> one(gps_mutex_);
+  if (!on) return gps_socket_.stop();
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    counts_.gps_at = now();
+  }
+  gps_socket_.start([] { return std::string(sensor_server::kGpsPath); }, [this] { read_fixes(); });
+}
+
+void SensorServerNode::read_fixes() {
+  std::string message;
+  while (gps_socket_.read(message)) {
+    const double arrived = now();
+    auto fix = sensor_server::parse_gps(message);
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (fix) {
+        ++counts_.gps;
+        counts_.gps_at = arrived;
+      } else {
+        ++counts_.bad;
+      }
+    }
+    if (!fix) continue;
+    fix->header.stamp = fix->header.stamp > 0.0 ? gps_clock_.to_local(fix->header.stamp, arrived) : arrived;
+    fix->header.frame_id = gps_frame_;
+    publish(gps_topic_, std::move(*fix), srf_engine::QOS_SENSOR_DATA);
+  }
 }
 
 void SensorServerNode::read_messages() {
@@ -78,9 +116,11 @@ void SensorServerNode::on_message(const std::string& message, sensor_server::Imu
     return;
   }
   const double arrived = now();
-  auto complete = assembler.add(*reading, reading->sensor == Sensor::Gyroscope ? clock_.to_local(reading->stamp, arrived) : 0.0);
+  const double stamp = reading->sensor == Sensor::Gyroscope ? clock_.to_local(reading->stamp, arrived) : 0.0;
+  auto complete = assembler.add(*reading, stamp);
   {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (reading->sensor == Sensor::Gyroscope) counts_.clock_offset = stamp - reading->stamp;
     counts_.at[static_cast<std::size_t>(reading->sensor)] = arrived;
     counts_.imu += complete.size();
     if (!complete.empty()) {
@@ -118,6 +158,8 @@ void SensorServerNode::publish_diagnostics() {
   const auto add = [&status](std::string key, std::string value) { status.values.push_back({std::move(key), std::move(value)}); };
   add("connected", connected ? "true" : "false");
   add("imu_rate", enabled ? fixed(rate, 1) : "off");
+  const bool gps = enable_gps_;
+  add("gps_rate", gps ? fixed(elapsed > 0.0 ? static_cast<double>(counts.gps - reported_.gps) / elapsed : 0.0, 1) : "off");
   if (enabled) {
     add("orientation", orientation ? "on" : "none");  // none = the phone has no rotation vector
     if (const double newest = *std::max_element(counts.at.begin(), counts.at.end()); newest >= 0.0) add("sample_age", fixed(time - newest));
@@ -127,6 +169,7 @@ void SensorServerNode::publish_diagnostics() {
     }
   }
   add("bad_messages", std::to_string(counts.bad));
+  if (counts.clock_offset) add("clock_offset", fixed(*counts.clock_offset, 6));  // s: stamp - clock_offset = the phone's own time
 
   status.level = 1;
   const bool flowing = connected && enabled && missing.empty();
@@ -134,15 +177,19 @@ void SensorServerNode::publish_diagnostics() {
     status.level = 2;
     status.message = socket_.trouble();
     if (status.message.empty()) status.message = "connecting";
-  } else if (!enabled) {
+  } else if (!enabled && !gps) {
     status.level = 0;
     status.message = "connected, everything is off";
   } else if (counts.bad != reported_.bad) {
     status.message = "messages with an unexpected form are dropped (bad_messages)";
-  } else if (!missing.empty()) {
+  } else if (enabled && !missing.empty()) {
     status.message = "connected, but no " + missing + " data - stop and start the server in the app";
   } else if (steady_ && flowing && rate < kSlow) {
     status.message = "only " + fixed(rate, 0) + " Hz - set Sampling Rate to 5000 in the app's settings, then stop and start its server";
+  } else if (gps && !gps_socket_.is_connected() && !gps_socket_.trouble().empty()) {  // e.g. the app may not read the location
+    status.message = "connected, but no gps - " + gps_socket_.trouble();
+  } else if (gps && time - counts.gps_at > data_timeout_.value() + kGpsPause) {
+    status.message = "connected, but no gps fix - turn the phone's location on; indoors there may be none";
   } else {
     status.level = 0;
     status.message = "ok";

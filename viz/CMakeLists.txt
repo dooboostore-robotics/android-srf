@@ -18,7 +18,7 @@ if(TARGET srf_viz::qt AND NOT TARGET android_srf_viz_qt)
   add_library(android_srf::viz_qt ALIAS android_srf_viz_qt)
   set_target_properties(android_srf_viz_qt PROPERTIES AUTOMOC ON)
   target_include_directories(android_srf_viz_qt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/qt)
-  target_link_libraries(android_srf_viz_qt PUBLIC srf_viz::qt)
+  target_link_libraries(android_srf_viz_qt PUBLIC android_srf::viz_core srf_viz::qt)
 endif()
 
 if(TARGET srf_viz::web AND NOT TARGET android_srf_viz_web)

@@ -23,6 +23,7 @@ namespace android_srf {
 namespace {
 
 constexpr int kSlice = 100;         // ms: how long a wait may keep stop() waiting
+constexpr int kPingSlices = 10;     // = 1 s without a byte: ask whether the app is still there (a GPS may have nothing to say for minutes)
 constexpr int kSilentSlices = 30;   // = 3 s without a byte: the connection is dead
 constexpr std::size_t kMaxHead = 8U << 10;  // bytes of an HTTP answer
 enum Opcode { kContinuation = 0, kText = 1, kBinary = 2, kClose = 8, kPing = 9, kPong = 10 };
@@ -207,14 +208,15 @@ bool WebSocketClient::read_exactly(void* to, std::size_t size) {
       silent = 0;
     } else if (got == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
       return false;
-    } else if (!wait(POLLIN, kSlice) && ++silent >= kSilentSlices) {
-      return false;
+    } else if (!wait(POLLIN, kSlice)) {
+      if (++silent >= kSilentSlices) return false;
+      if (silent % kPingSlices == 0 && connected_) (void)send_frame(kPing, "");  // connected_: after the handshake
     }
   }
   return true;
 }
 
-// Only short things are sent, a few in a minute: when they do not fit the socket's buffer, the connection is dead
+// Only short things are sent, one in a second at most: when they do not fit the socket's buffer, the connection is dead
 bool WebSocketClient::send(const std::string& bytes) const {
 #ifdef MSG_NOSIGNAL
   constexpr int kFlags = MSG_NOSIGNAL;

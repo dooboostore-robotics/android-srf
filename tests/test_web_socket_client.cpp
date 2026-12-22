@@ -83,6 +83,28 @@ SRF_TEST(web_socket_client_reads_messages_of_every_form) {
   CHECK_EQ(std::string("\x08\x03\xE9"), bye);  // stop() says goodbye
 }
 
+SRF_TEST(web_socket_client_asks_a_silent_app_whether_it_is_still_there) {
+  std::string first;
+  std::atomic<bool> lost{false};
+  FakePhone phone([&](const FakePhone::Connection& connection, int number) {
+    if (number > 0) return connection.hold();
+    for (int i = 0; i < 4; ++i) {  // 4 s without a message, but it answers
+      const std::string ping = connection.receive();
+      if (i == 0) first = ping;
+      if (ping.empty() || !connection.send(frame(0x8A, ""))) {
+        lost = true;
+        return;
+      }
+    }
+    (void)connection.send(text("at last"));
+    connection.hold();
+  });
+  const Result result = talk(phone.port, 1);
+  CHECK_EQ(std::vector<std::string>{"at last"}.size(), result.messages.size());
+  CHECK(!lost);
+  CHECK_EQ(std::string("\x09"), first);
+}
+
 SRF_TEST(web_socket_client_ends_the_connection_on_broken_frames) {
   CHECK(has(trouble_with(frame(0xC1, "reserved bit")), "broken WebSocket frame"));
   CHECK(has(trouble_with(frame(0x83, "unknown opcode")), "broken WebSocket frame"));

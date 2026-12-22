@@ -15,17 +15,21 @@ using namespace srf_engine::msgs::rcl_interfaces;
 
 AndroidPage::AndroidPage(const srf_viz::core::DeviceStatus& status, srf_viz::tui::App& app, std::string node)
     : Menu("Android", Place::Main), status_(status), app_(app), node_(std::move(node)) {
-  const auto on = [this] {  // 상태는 다음 diagnostics (약 1 초) 에 돌아온다
-    const auto now = status_.current();
-    return now && srf_viz::core::DeviceStatus::value(*now, "imu_rate", "off") != "off";
-  };
-  add<srf_viz::tui::ToggleItem>("1", "IMU", on, [this](bool next) { enable_imu(next); });
+  int key = 0;
+  for (const auto& stream : kStreams) {
+    const auto on = [this, stream] {  // 상태는 다음 diagnostics (약 1 초) 에 돌아온다
+      const auto now = status_.current();
+      const std::string rate = now ? srf_viz::core::DeviceStatus::value(*now, stream.rate, "off") : "off";
+      return rate != "off";
+    };
+    add<srf_viz::tui::ToggleItem>(std::to_string(++key), stream.label, on, [this, stream](bool next) { enable(stream.parameter, stream.label, next); });
+  }
 }
 
-void AndroidPage::enable_imu(bool on) {
+void AndroidPage::enable(const std::string& parameter, const std::string& label, bool on) {
   SetParametersRequest request;
-  request.parameters.push_back({"enable_imu", srf_engine::parameter_value_message(on)});
-  const std::string what = on ? "IMU 켜기" : "IMU 끄기";
+  request.parameters.push_back({parameter, srf_engine::parameter_value_message(on)});
+  const std::string what = label + (on ? " 켜기" : " 끄기");
   app_.ui().run(what, app_.bus().call<SetParametersRequest, SetParametersResponse>(node_ + "/set_parameters", std::move(request)), lifetime_.guard(),
                 [this, what](const SetParametersResponse& response) {
                   if (response.results.empty() || response.results[0].successful) return;

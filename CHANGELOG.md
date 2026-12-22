@@ -11,6 +11,7 @@ Not yet tried with a real Android phone: tested against a stand-in for the app.
 
 ### Changed
 
+- `WebSocketClient` pings the app after a second of silence: a connection that has nothing to say stays, one that is dead still ends after 3 s.
 - Terminal viewer: the menu key of the Android screen is `x` (`a` is the Apps screen of srf-viz).
 
 ### Fixed
@@ -19,8 +20,10 @@ Not yet tried with a real Android phone: tested against a stand-in for the app.
 
 ### Added
 
+- GPS: `gps/fix` (`NavSatFix`), off until `enable_gps` is set, as it tells where you are; on a connection of its own, so that the phone's GPS runs only then. `gps_rate` and `clock_offset` in `diagnostics`. Needs an srf-engine with `NavSatFix`. The simulated phone sends fixes too.
+- Viewers (web, Qt): a main tab "Android" with live graphs of the IMU, of messages per second and of the GPS error, and the phone's attitude. The right panel keeps status, position and settings, and the topics to read can be picked there.
 - Simulated phone for srf-simulator (`sim/`, `android_srf::sim::SimulatedSensorServer`): its IMU from the robot's true motion, sent by a WebSocket server to the real node. The tests use the same server.
-- `android_srf::SensorServerNode` (app: SensorServer by Umer Farooq): publishes gyroscope, acceleration and orientation as `imu/data`, and its health on `diagnostics`. The topic can be switched at run time (`enable_imu` through `<node>/set_parameters`). Goes on without orientation when the phone has no rotation vector sensor. Publishes no TF. Magnetic field, air pressure and GPS are not read: srf-engine has no messages for them.
+- `android_srf::SensorServerNode` (app: SensorServer by Umer Farooq): publishes gyroscope, acceleration and orientation as `imu/data`, and its health on `diagnostics`. The topic can be switched at run time (`enable_imu` through `<node>/set_parameters`). Goes on without orientation when the phone has no rotation vector sensor. Publishes no TF. Magnetic field and air pressure are not read: srf-engine has no messages for them.
 - `android_srf::sensor_server`: pure parser of the app's JSON messages. `ImuAssembler`: one `Imu` per gyroscope reading, with acceleration and orientation interpolated to its time.
 - `WebSocketClient`: small WebSocket client for any app that runs a server, on its own thread; checks the handshake and every frame, reconnects, and says in words what is missing. `ClockOffset`: the phone's timestamps on this computer's clock.
 - One folder per supported app: `nodes/sensor_server/`.
