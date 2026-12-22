@@ -2,11 +2,11 @@
 #include <string>
 
 #include "android_srf/nodes/sensor_server/sensor_server_protocol.hpp"
-#include "messages.hpp"
+#include "android_srf/sim/sensor_server_messages.hpp"
 #include "test_framework.hpp"
 
 namespace server = android_srf::sensor_server;
-using messages::reading;
+using android_srf::sim::sensor_server::reading;
 
 SRF_TEST(sensor_server_path_names_the_sensors) {
   CHECK_EQ(std::string("/sensors/connect?types=%5B%22android.sensor.gyroscope%22%2C%22android.sensor.accelerometer%22%2C%22android.sensor.rotation_vector%22%5D"), server::path(true));

@@ -1,5 +1,6 @@
 #pragma once
-// Stands in for an app on the phone: a WebSocket server on a free port of this computer
+// Stands in for an app on the phone: a WebSocket server on a free port of this computer (127.0.0.1). Used by the tests and by
+// the simulated phone; needs no simulator.
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <poll.h>
@@ -11,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
@@ -18,7 +20,8 @@
 
 #include "srf_engine/util/base64.hpp"
 #include "srf_engine/util/hash.hpp"
-#include "test_framework.hpp"
+
+namespace android_srf::sim {
 
 // One frame as a server sends it. first = FIN bit and opcode
 inline std::string frame(int first, const std::string& payload) {
@@ -51,11 +54,10 @@ class FakePhone {
 #endif
       return ::send(fd_, bytes.data(), bytes.size(), kFlags) == static_cast<ssize_t>(bytes.size());
     }
-    // The next frame of the client, unmasked: opcode and payload; "" = gone. Fails the test when it is not masked
+    // The next frame of the client, unmasked: opcode and payload; "" = gone, or not masked, which a client must not do
     [[nodiscard]] std::string receive() const {
       std::string head = bytes(2);
-      if (head.size() < 2) return {};
-      CHECK((head[1] & 0x80) != 0);
+      if (head.size() < 2 || (head[1] & 0x80) == 0) return {};
       const std::string mask = bytes(4);
       std::string payload = bytes(static_cast<std::size_t>(head[1] & 0x7F));
       for (std::size_t i = 0; i < payload.size(); ++i) payload[i] = static_cast<char>(payload[i] ^ mask[i % 4]);
@@ -75,6 +77,12 @@ class FakePhone {
       }
       return out;
     }
+    // Throws away what the client sent (its answers to pings)
+    void drain() const {
+      char bytes[256];
+      while (::recv(fd_, bytes, sizeof(bytes), MSG_DONTWAIT) > 0) {
+      }
+    }
     void hold() const {
       while (!done_) std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
@@ -93,8 +101,10 @@ class FakePhone {
     address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     socklen_t size = sizeof(address);
     server_ = ::socket(AF_INET, SOCK_STREAM, 0);
-    CHECK(::bind(server_, reinterpret_cast<const sockaddr*>(&address), size) == 0 && ::listen(server_, 4) == 0 &&
-          ::getsockname(server_, reinterpret_cast<sockaddr*>(&address), &size) == 0);
+    if (server_ < 0 || ::bind(server_, reinterpret_cast<const sockaddr*>(&address), size) != 0 || ::listen(server_, 4) != 0 ||
+        ::getsockname(server_, reinterpret_cast<sockaddr*>(&address), &size) != 0) {
+      throw std::runtime_error("the fake phone finds no free port");
+    }
     port = ntohs(address.sin_port);
     thread_ = std::thread([this] { serve(); });
   }
@@ -154,3 +164,5 @@ class FakePhone {
   std::atomic<bool> done_{false};
   std::thread thread_;
 };
+
+}  // namespace android_srf::sim

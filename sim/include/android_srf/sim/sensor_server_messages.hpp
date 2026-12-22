@@ -3,10 +3,11 @@
 #include <cstdint>
 #include <string>
 
-namespace messages {
+namespace android_srf::sim::sensor_server {
 
+// timestamp: ns, the phone's clock
 inline std::string reading(const std::string& type, std::int64_t timestamp, const std::string& values) {
   return "{\"values\":[" + values + "],\"timestamp\":" + std::to_string(timestamp) + ",\"accuracy\":3,\"type\":\"android.sensor." + type + "\"}";
 }
 
-}  // namespace messages
+}  // namespace android_srf::sim::sensor_server

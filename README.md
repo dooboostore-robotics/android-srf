@@ -98,7 +98,7 @@ You should see `100% tests passed, 0 tests failed out of 1` (`android_srf_tests`
 SRF_TEST_FILTER=sensor_server_node ./build/android_srf_tests
 ```
 
-This runs `SensorServerNode` against a stand-in for the phone ([tests/fake_phone.hpp](tests/fake_phone.hpp), a WebSocket server) and checks that it publishes the IMU, loses nothing at 200 Hz, is switched off and on while it runs, connects again, does without a rotation vector, says what is wrong, and ends quickly. You should see seven `[ OK ] sensor_server_node_…` lines, the measured arrival interval, and `all tests passed (7 ran)`. With a phone, follow [On the phone](#on-the-phone) and create the node as shown in [Use it in your srf project](#use-it-in-your-srf-project).
+This runs `SensorServerNode` against a stand-in for the phone ([sim/include/android_srf/sim/fake_phone.hpp](sim/include/android_srf/sim/fake_phone.hpp), a WebSocket server) and checks that it publishes the IMU, loses nothing at 200 Hz, is switched off and on while it runs, connects again, does without a rotation vector, says what is wrong, and ends quickly. You should see eight `[ OK ] sensor_server_node_…` lines, the measured arrival interval, and `all tests passed (8 ran)`. With a phone, follow [On the phone](#on-the-phone) and create the node as shown in [Use it in your srf project](#use-it-in-your-srf-project).
 
 ### 7. Use it in your project
 
@@ -245,7 +245,7 @@ Optional panels for the [srf-viz](https://github.com/dooboostore-robotics/srf-vi
 | Viewer | Library (`viz/`) | Register in the viewer's main | Plugin id |
 |---|---|---|---|
 | Qt | `android_srf::viz_qt` (`viz/qt/android_srf_qt_plugin.hpp`) | `android_srf::viz::register_qt_plugin(registry);` | `android` (dock "Android") |
-| Terminal | `android_srf::viz_tui` (`viz/tui/android_plugin.hpp`) | `registry.add("android", [] { return std::make_unique<android_srf::viz::AndroidTuiPlugin>(); });` | `android` (main menu, key `a` → "Android" screen) |
+| Terminal | `android_srf::viz_tui` (`viz/tui/android_plugin.hpp`) | `registry.add("android", [] { return std::make_unique<android_srf::viz::AndroidTuiPlugin>(); });` | `android` (main menu, key `x` → "Android" screen) |
 | Web | `android_srf::viz_web` (`viz/web/android_srf_web_plugin.hpp`) | `android_srf::viz::register_web_plugin(registry);` | `android` (panel "Android") |
 
 Each `register_*_plugin` and `AndroidTuiPlugin` take two optional names: the node's `diagnostics_name` (default `"Android"`) and the node's own name (default `"sensor_server"`), which the switch uses. The web plugin's `configure()` adds this repo's `viz/web/www` (holding `plugins/android.js`) to the gateway's static folders, so the app needs no copy of the JS.
@@ -259,6 +259,39 @@ target_link_libraries(my_viz_web PRIVATE android_srf::viz_web)   # or android_sr
 
 This repo's own `CMakeLists.txt` also ends with `add_subdirectory(viz)`, which builds the plugins when srf-viz was added before the driver.
 
+## Simulator
+
+`sim/` has a phone for [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator): `android_srf::sim::SimulatedSensorServer`. It is fixed to a robot of the simulation and sends its IMU the way the app does (JSON from a WebSocket server on 127.0.0.1), so the real `SensorServerNode` connects to it: protocol, clock mapping, reconnects and switches are the real ones. It sends the IMU only.
+
+```cmake
+add_subdirectory(<path>/android-srf/sim ${CMAKE_CURRENT_BINARY_DIR}/android_srf_sim)  # after srf-simulator
+target_link_libraries(my_simulator PRIVATE android_srf::sim)
+```
+
+```cpp
+#include "android_srf/nodes/sensor_server/sensor_server_node.hpp"
+#include "android_srf/sim/simulated_sensor_server.hpp"
+
+android_srf::sim::SimulatedSensorServerOptions options;
+options.phone.rpy = {1.5708, 0.0, 1.5708};      // how it is mounted, seen from the robot's base (rad)
+android_srf::sim::SimulatedSensorServer phone(options);  // must outlive the simulator
+simulator.add_plugin(phone);                    // or phone.attach(...) a CameraMount
+android_srf::SensorServerNode node(context, "sensor_server", {{"port", phone.port()}});
+```
+
+| What | Value | Where from |
+|---|---|---|
+| Turn rate, acceleration | from the robot's true pose at the place of the phone, interpolated to the time of each reading | — |
+| White noise | 8.0·10⁻⁵ rad/s/√Hz, 1.4·10⁻³ m/s²/√Hz | Bosch BMI160, still for 111 hours: [TUM VI](https://arxiv.org/abs/1804.06120) |
+| Bias walk | 2.2·10⁻⁶ rad/s²/√Hz, 8.6·10⁻⁵ m/s³/√Hz | the same |
+| Bias at the start | σ 0.002 rad/s, 0.05 m/s² | assumed |
+| The phone's clock | starts at 5000 s, 20 ppm fast | assumed |
+| Delay | 3 ms + jitter (σ 2 ms), but never less than one simulation step (10 ms) | assumed |
+| Gravity in the acceleration | included | Android's `TYPE_ACCELEROMETER` |
+| Orientation | true tilt, constant heading error of σ 10°; the world's x is east, y north | assumed |
+
+All of these are options (`options.phone`: srf-simulator's `sensors/phone_imu.hpp`); `noisy = false` switches the noise off. The same seed gives the same values. The stamps of `imu/data` were a constant 10 ms late from 0.3 to 5 times real time; at 20 times, a hiccup of the computer of 50 ms is a whole second for the node and can throw single stamps off. `sim/` is built only where srf-simulator has that header.
+
 ## Adding another app
 
 Give it its own folder next to `nodes/sensor_server/` — `include/android_srf/nodes/<app>/`, `src/nodes/<app>/`, `tests/<app>/` — with a parser of its messages (pure functions) and a node. If the app runs a WebSocket server, let the node hold a `WebSocketClient`; take a `ClockOffset` for the stamps. Then add a line to [Supported apps](#supported-apps).
@@ -269,7 +302,8 @@ Give it its own folder next to `nodes/sensor_server/` — `include/android_srf/n
 include/android_srf/  web_socket_client.hpp  clock_offset.hpp   any app
                       nodes/sensor_server/                      one folder per app: sensor_server_node.hpp  sensor_server_protocol.hpp  imu_assembler.hpp
 src/                  the same
-tests/                test_web_socket_client.cpp  test_clock_offset.cpp  fake_phone.hpp  sensor_server/
+tests/                test_web_socket_client.cpp  test_clock_offset.cpp  sensor_server/
+sim/                  simulated phone for srf-simulator, and the fake (fake_phone.hpp) the tests use — see "Simulator"
 viz/                  viewer plugins: core/ qt/ tui/ web/ (+ web/www/plugins/android.js) — see "Viewer plugins"
 ```
 

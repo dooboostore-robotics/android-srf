@@ -98,7 +98,7 @@ ctest --test-dir build --output-on-failure
 SRF_TEST_FILTER=sensor_server_node ./build/android_srf_tests
 ```
 
-`SensorServerNode` 를 가짜 폰 ([tests/fake_phone.hpp](tests/fake_phone.hpp), WebSocket 서버) 에 연결해 돌립니다. IMU 를 내는지, 200 Hz 에서 하나도 안 빠지는지, 도는 동안 꺼지고 켜지는지, 끊기면 다시 붙는지, 방향 센서 없이도 되는지, 잘못된 것을 알려 주는지, 바로 끝나는지 확인합니다. `[ OK ] sensor_server_node_…` 일곱 줄과 잰 도착 간격, `all tests passed (7 ran)` 이 나와야 합니다. 폰이 있으면 [폰에서 할 일](#폰에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 node 를 만드세요.
+`SensorServerNode` 를 가짜 폰 ([sim/include/android_srf/sim/fake_phone.hpp](sim/include/android_srf/sim/fake_phone.hpp), WebSocket 서버) 에 연결해 돌립니다. IMU 를 내는지, 200 Hz 에서 하나도 안 빠지는지, 도는 동안 꺼지고 켜지는지, 끊기면 다시 붙는지, 방향 센서 없이도 되는지, 잘못된 것을 알려 주는지, 바로 끝나는지 확인합니다. `[ OK ] sensor_server_node_…` 여덟 줄과 잰 도착 간격, `all tests passed (8 ran)` 이 나와야 합니다. 폰이 있으면 [폰에서 할 일](#폰에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 node 를 만드세요.
 
 ### 7. 내 프로젝트에서 사용하기
 
@@ -245,7 +245,7 @@ node 는 `ws://<host>:<port>/sensors/connect?types=["android.sensor.gyroscope","
 | 뷰어 | 라이브러리 (`viz/`) | 뷰어 main 에서 등록 | Plugin id |
 |---|---|---|---|
 | Qt | `android_srf::viz_qt` (`viz/qt/android_srf_qt_plugin.hpp`) | `android_srf::viz::register_qt_plugin(registry);` | `android` (dock "Android") |
-| 터미널 | `android_srf::viz_tui` (`viz/tui/android_plugin.hpp`) | `registry.add("android", [] { return std::make_unique<android_srf::viz::AndroidTuiPlugin>(); });` | `android` (메인 메뉴, 키 `a` → "Android" 화면) |
+| 터미널 | `android_srf::viz_tui` (`viz/tui/android_plugin.hpp`) | `registry.add("android", [] { return std::make_unique<android_srf::viz::AndroidTuiPlugin>(); });` | `android` (메인 메뉴, 키 `x` → "Android" 화면) |
 | 웹 | `android_srf::viz_web` (`viz/web/android_srf_web_plugin.hpp`) | `android_srf::viz::register_web_plugin(registry);` | `android` (panel "Android") |
 
 각 `register_*_plugin` 과 `AndroidTuiPlugin` 은 이름 둘을 선택 인자로 받습니다: node 의 `diagnostics_name` (기본값 `"Android"`) 과 스위치가 쓸 node 이름 (기본값 `"sensor_server"`)입니다. 웹 플러그인의 `configure()` 가 이 저장소의 `viz/web/www` (`plugins/android.js` 가 들어 있음) 를 gateway 의 정적 폴더에 추가하므로, 앱에 JS 를 복사할 필요가 없습니다.
@@ -259,6 +259,39 @@ target_link_libraries(my_viz_web PRIVATE android_srf::viz_web)   # 또는 androi
 
 이 저장소의 `CMakeLists.txt` 도 마지막에 `add_subdirectory(viz)` 가 있어서, srf-viz 가 드라이버보다 먼저 추가돼 있으면 플러그인을 빌드합니다.
 
+## 시뮬레이터
+
+`sim/` 에는 [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 용 폰 `android_srf::sim::SimulatedSensorServer` 이 있습니다. 시뮬레이션의 로봇에 붙어 앱과 같은 방식으로 IMU 를 보내므로 (127.0.0.1 의 WebSocket 서버가 보내는 JSON) 진짜 `SensorServerNode` 가 거기에 연결합니다: 프로토콜 · 시계 맞추기 · 다시 연결하기 · 켜고 끄기가 모두 진짜와 같습니다. IMU 만 보냅니다.
+
+```cmake
+add_subdirectory(<path>/android-srf/sim ${CMAKE_CURRENT_BINARY_DIR}/android_srf_sim)  # srf-simulator 다음에
+target_link_libraries(my_simulator PRIVATE android_srf::sim)
+```
+
+```cpp
+#include "android_srf/nodes/sensor_server/sensor_server_node.hpp"
+#include "android_srf/sim/simulated_sensor_server.hpp"
+
+android_srf::sim::SimulatedSensorServerOptions options;
+options.phone.rpy = {1.5708, 0.0, 1.5708};      // 로봇의 기준에서 본 붙인 각도 (rad)
+android_srf::sim::SimulatedSensorServer phone(options);  // 시뮬레이터보다 오래 살아야 한다
+simulator.add_plugin(phone);                    // 또는 phone.attach(...) 로 CameraMount 에
+android_srf::SensorServerNode node(context, "sensor_server", {{"port", phone.port()}});
+```
+
+| 무엇 | 값 | 출처 |
+|---|---|---|
+| 회전 속도 · 가속도 | 폰이 붙은 자리의 참 자세에서, 값마다 잰 시각으로 보간 | — |
+| 흰 잡음 | 8.0·10⁻⁵ rad/s/√Hz, 1.4·10⁻³ m/s²/√Hz | Bosch BMI160 을 111 시간 가만히 두고 잰 값: [TUM VI](https://arxiv.org/abs/1804.06120) |
+| 바이어스의 흔들림 | 2.2·10⁻⁶ rad/s²/√Hz, 8.6·10⁻⁵ m/s³/√Hz | 같음 |
+| 시작 바이어스 | σ 0.002 rad/s, 0.05 m/s² | 가정 |
+| 폰의 시계 | 5000 초에서 시작, 20 ppm 빠름 | 가정 |
+| 지연 | 3 ms + 흔들림 (σ 2 ms), 다만 시뮬레이션 한 걸음 (10 ms) 보다 짧지 않음 | 가정 |
+| 가속도의 중력 | 들어 있음 | Android 의 `TYPE_ACCELEROMETER` |
+| 방향 | 기울기는 참값, 방위는 일정한 오차 (σ 10°). 월드의 x 가 동쪽, y 가 북쪽 | 가정 |
+
+모두 옵션입니다 (`options.phone`: srf-simulator 의 `sensors/phone_imu.hpp`). `noisy = false` 면 잡음이 꺼집니다. seed 가 같으면 값도 같습니다. `imu/data` 의 시각은 0.3 배속에서 5 배속까지 늘 10 ms 늦었습니다. 20 배속에서는 컴퓨터가 50 ms 만 멈칫해도 node 에게는 1 초라 시각 하나가 튈 수 있습니다. `sim/` 은 srf-simulator 에 그 헤더가 있을 때만 빌드됩니다.
+
 ## 다른 앱 붙이기
 
 `nodes/sensor_server/` 옆에 그 앱의 폴더를 만듭니다 — `include/android_srf/nodes/<앱>/`, `src/nodes/<앱>/`, `tests/<앱>/` — 그 안에 메시지 파서 (순수 함수) 와 node 를 둡니다. 앱이 WebSocket 서버라면 연결은 `WebSocketClient`, 시각은 `ClockOffset` 을 node 가 들고 씁니다. 그리고 [지원 앱](#지원-앱) 표에 한 줄을 더합니다.
@@ -269,7 +302,8 @@ target_link_libraries(my_viz_web PRIVATE android_srf::viz_web)   # 또는 androi
 include/android_srf/  web_socket_client.hpp  clock_offset.hpp   앱과 상관없는 것
                       nodes/sensor_server/                      앱마다 폴더 하나: sensor_server_node.hpp  sensor_server_protocol.hpp  imu_assembler.hpp
 src/                  같은 짜임
-tests/                test_web_socket_client.cpp  test_clock_offset.cpp  fake_phone.hpp  sensor_server/
+tests/                test_web_socket_client.cpp  test_clock_offset.cpp  sensor_server/
+sim/                  srf-simulator 용 가짜 폰, 테스트도 쓰는 대역 (fake_phone.hpp) — "시뮬레이터" 참고
 viz/                  뷰어 플러그인: core/ qt/ tui/ web/ (+ web/www/plugins/android.js) — "뷰어 플러그인" 참고
 ```
 

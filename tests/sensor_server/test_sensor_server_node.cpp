@@ -10,13 +10,16 @@
 #include <thread>
 #include <vector>
 
-#include "../fake_phone.hpp"
 #include "android_srf/nodes/sensor_server/sensor_server_node.hpp"
-#include "messages.hpp"
+#include "android_srf/sim/fake_phone.hpp"
+#include "android_srf/sim/sensor_server_messages.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/parameter_rpc.hpp"
 #include "test_framework.hpp"
+
+using namespace android_srf::sim;
+using android_srf::sim::sensor_server::reading;
 
 namespace msgs = srf_engine::msgs;
 using Connection = FakePhone::Connection;
@@ -31,9 +34,9 @@ void stream(const Connection& connection, double rate, int count = 1 << 30, bool
   for (int i = 0; i <= count && !connection.done(); ++i) {
     const auto at = std::chrono::nanoseconds(static_cast<std::int64_t>(i * 1e9 / rate));
     std::this_thread::sleep_until(begin + at);
-    if (!connection.send(text(messages::reading("accelerometer", kStart + at.count(), "0,0,9.8")))) return;
-    if (orientation && !connection.send(text(messages::reading("rotation_vector", kStart + at.count(), "0,0,0.6,0.8,-1")))) return;
-    if (i < count && !connection.send(text(messages::reading("gyroscope", kStart + at.count(), "0,0," + std::to_string(i))))) return;
+    if (!connection.send(text(reading("accelerometer", kStart + at.count(), "0,0,9.8")))) return;
+    if (orientation && !connection.send(text(reading("rotation_vector", kStart + at.count(), "0,0,0.6,0.8,-1")))) return;
+    if (i < count && !connection.send(text(reading("gyroscope", kStart + at.count(), "0,0," + std::to_string(i))))) return;
   }
 }
 
@@ -219,7 +222,7 @@ SRF_TEST(sensor_server_node_says_what_is_wrong) {
   });
   CHECK(says(broken, 0.1, "unexpected form"));
   const FakePhone partly([](const Connection& connection, int) {
-    for (int i = 0; !connection.done() && connection.send(text(messages::reading("gyroscope", kStart + i * 5'000'000, "0,0,0"))); ++i) {
+    for (int i = 0; !connection.done() && connection.send(text(reading("gyroscope", kStart + i * 5'000'000, "0,0,0"))); ++i) {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
   });

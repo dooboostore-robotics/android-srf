@@ -14,7 +14,7 @@ namespace android_srf::viz {
 
 class AndroidTuiPlugin final : public srf_viz::tui::Plugin {
  public:
-  explicit AndroidTuiPlugin(std::string status_name = "Android", std::string node = "sensor_server", std::string menu_key = "a");
+  explicit AndroidTuiPlugin(std::string status_name = "Android", std::string node = "sensor_server", std::string menu_key = "x");
   ~AndroidTuiPlugin() override;
   [[nodiscard]] srf_viz::tui::PluginInfo info() const override { return {"android", "Android"}; }
   void install(srf_viz::tui::App& app) override;

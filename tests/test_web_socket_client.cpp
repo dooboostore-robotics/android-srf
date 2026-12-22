@@ -5,9 +5,11 @@
 #include <thread>
 #include <vector>
 
+#include "android_srf/sim/fake_phone.hpp"
 #include "android_srf/web_socket_client.hpp"
-#include "fake_phone.hpp"
 #include "test_framework.hpp"
+
+using namespace android_srf::sim;
 
 namespace {
 
