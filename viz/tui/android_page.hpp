@@ -1,0 +1,31 @@
+#pragma once
+// Android 탭 (Menu): 가운데 큰 보기 = 보는 로봇의 Android 진단 값 (3 초 넘게 소식이 없으면 "데이터 없음"). 메뉴 = IMU 켜고 끄기 (노드 파라미터 enable_imu).
+#include <string>
+
+#include "srf_viz/core/lifetime.hpp"
+#include "srf_viz/tui/menus/menu.hpp"
+
+namespace srf_viz::core {
+class DeviceStatus;
+}
+namespace srf_viz::tui {
+class App;
+}
+
+namespace android_srf::viz {
+
+class AndroidPage final : public srf_viz::tui::Menu {
+ public:
+  AndroidPage(const srf_viz::core::DeviceStatus& status, srf_viz::tui::App& app, std::string node);
+  [[nodiscard]] srf_viz::tui::Lines center_lines() override;
+
+ private:
+  void enable_imu(bool on);
+
+  const srf_viz::core::DeviceStatus& status_;
+  srf_viz::tui::App& app_;
+  std::string node_;
+  srf_viz::core::Lifetime lifetime_;
+};
+
+}  // namespace android_srf::viz
