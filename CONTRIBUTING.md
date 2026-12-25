@@ -1,6 +1,6 @@
 # Contributing to android-srf
 
-Thank you for helping out! android-srf is the driver for an Android phone as a sensor (IMU) for srf. It is part of the srf family of repositories
+Thank you for helping out! android-srf is the driver for an Android phone as a sensor (IMU, GPS) for srf. It is part of the srf family of repositories
 (a ROS 2–style C++20 robotics framework that needs no ROS) published by the
 [dooboostore-robotics](https://github.com/dooboostore-robotics) organization.
 
@@ -83,7 +83,9 @@ Please do **not** report security vulnerabilities in public issues — see [SECU
 
 ## Documentation
 
-[`README.md`](README.md) — layers, topics and parameters.
+- [`README.md`](README.md) — layers, topics, parameters and measured values.
+- [`docs/architecture.md`](docs/architecture.md) — parts, threads and flow.
+- [`docs/messages.md`](docs/messages.md) — what the app sends.
 
 ## License
 

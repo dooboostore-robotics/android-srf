@@ -51,7 +51,7 @@ struct Watch {
     health_ = context.topics().subscribe<msgs::DiagnosticArray>("diagnostics", [this](const msgs::DiagnosticArray& m) {
       std::lock_guard<std::mutex> lock(mutex_);
       for (const auto& status : m.status) {
-        if (status.name == "Android") status_ = status;
+        if (status.name == "Android" && status.message != srf_engine::DIAGNOSTIC_OFF) status_ = status;  // off = the node has ended: keep what it said before
       }
     });
   }

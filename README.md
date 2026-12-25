@@ -2,6 +2,36 @@ English · [한국어](README_KO.md)
 
 # android-srf
 
+**An Android phone as a motion sensor.** Start a free sensor app, connect by USB or Wi-Fi, and its gyroscope, accelerometer and orientation arrive as `imu/data`. [See it on the site](https://dooboostore-robotics.github.io/package/android-srf).
+
+![Drawing of how the phone lies, next to its sensor values](docs/images/front/hero.jpg)
+
+*How the phone lies, and what it sends, in the web viewer. Simulated phone; not tried with a real one yet.*
+
+| Three sensors, one message | GPS if you want it | It says what is wrong |
+|---|---|---|
+| Gyroscope, accelerometer and orientation come separately from the phone. The node joins them by time. | Off at first. The phone’s GPS is used only while the topic is on. | App not started, wrong port, no answer: `diagnostics` tells what to do. |
+
+## Try it: without a phone
+
+A test plays the phone and runs the real node on it for three seconds at 200 Hz. No message is lost:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j 4
+SRF_TEST_FILTER=sensor_server_node_loses_nothing ./build/android_srf_tests
+```
+
+```text
+running 27 tests
+    600 of 600 messages, arrival interval p50 5.00 p95 5.12 max 5.35 ms
+[ OK ] sensor_server_node_loses_nothing_at_200_hz
+all tests passed (1 ran)
+```
+
+[Getting started](#getting-started) lists what to install first. With your phone, continue at [On the phone](#on-the-phone).
+
+## What is inside
+
 Android phone driver for [srf](https://github.com/dooboostore-robotics/srf), the ROS 2–style C++ robotics framework: start a sensor app on the phone, connect it with a USB cable or over Wi-Fi, and its gyroscope, accelerometer and orientation arrive as `imu/data`. You need neither ROS 2 nor an app of your own.
 
 ## Supported apps
@@ -14,11 +44,24 @@ It ships the layers you need on a robot:
 
 | Layer | Class | What it does |
 |---|---|---|
-| **Node** | `android_srf::SensorServerNode` | **The one thing to create.** Reads the app's messages, publishes `imu/data` and its health. Configured through srf parameters. |
+| **Node** | `android_srf::SensorServerNode` | **The one thing to create.** Reads the app's messages, publishes `imu/data`, `gps/fix` when enabled, and its health. Configured through srf parameters. |
 | Message parser | `android_srf::sensor_server` | Pure functions (no network): one JSON message in, one checked reading out. Unit-tested. |
 | Joining | `android_srf::sensor_server::ImuAssembler` | Pure calculation: readings of three sensors, each with its own time, become one `Imu` message. Unit-tested. |
 | Connection | `android_srf::WebSocketClient` | Any app: a small WebSocket client on its own thread; reconnects, and says in words what is missing. |
 | Clock | `android_srf::ClockOffset` | Any app: maps the phone's timestamps onto this computer's clock. Unit-tested. |
+
+## Flow
+
+```mermaid
+flowchart LR
+    A["SensorServer app<br/>on the phone"] -->|"USB (adb forward)<br/>or Wi-Fi"| N["SensorServerNode"]
+    N -->|imu/data| E["ekf<br/>visual_odometry"]
+    N -->|"gps/fix<br/>(when enabled)"| U["your nodes"]
+    N -->|diagnostics| V["viewer panel<br/>what is wrong"]
+    V -->|"enable_*"| N
+```
+
+Parts, threads and one session from start to end: [architecture](docs/architecture.md). What the app sends: [messages](docs/messages.md). Losses and arrival times: [Measured](#measured).
 
 ## On the phone
 
@@ -60,10 +103,10 @@ Copy the blocks in order — no phone needed. Steps 3 to 6 and the CMake project
 
 ### 1. Prerequisites
 
-CMake 3.25 or newer, a C++20 compiler, git, zlib and zstd (for srf-engine). The driver itself uses only POSIX sockets.
+CMake 3.25 or newer, a C++20 compiler, git, zlib, zstd and libsodium (for srf-engine). The driver itself uses only POSIX sockets.
 
-- **Ubuntu** — the packages `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libzstd-dev`, and `adb` for a phone on USB.
-- **macOS** — the Xcode Command Line Tools, CMake and `zstd`, and [Android's platform tools](https://developer.android.com/tools/releases/platform-tools) for `adb`.
+- **Ubuntu** — the packages `build-essential`, `cmake`, `git`, `zlib1g-dev`, `libzstd-dev`, `libsodium-dev`, and `adb` for a phone on USB.
+- **macOS** — the Xcode Command Line Tools, CMake and `zstd`, `libsodium`, and [Android's platform tools](https://developer.android.com/tools/releases/platform-tools) for `adb`.
 
 ### 2. Get the source
 
@@ -139,6 +182,7 @@ The node says what is wrong in the log and on `diagnostics` (and so in the viewe
 | `the app closed the connection (4001: …)` | The phone lacks a sensor. Without a rotation vector the node goes on by itself; without gyroscope or accelerometer this phone cannot be used. |
 | `the app closed the connection (4004: Server stopped)` | Tap START. The node tries again every second. |
 | `the app closed the connection or sent nothing for 3 s - …` | Check that the app is running and that Android did not stop it to save battery. |
+| `the app sent a broken WebSocket frame` / `… a message of more than 64 KiB` | What answers is not this app, or the app has a fault. The node connects again. |
 | `messages with an unexpected form are dropped (bad_messages)` | Together with `no … data`: srf's web viewer listens on this port (8080), not the phone. Use another local port, see [On the phone](#on-the-phone). Otherwise the app sends something this driver does not expect: please open an issue with the app version and the phone model. |
 | `connected, everything is off` | Not a fault: `enable_imu` and `enable_gps` are false. |
 | `connected, but no gps - the app closed the connection (…)` | Allow the app to use the location in the phone's settings. |
@@ -158,8 +202,8 @@ Add the library to your build as in [Getting started › 7](#7-use-it-in-your-pr
 
 android_srf::SensorServerNode phone(context);  // USB: imu/data and diagnostics, until it is destroyed
 
-// or over Wi-Fi:
-android_srf::SensorServerNode phone(context, "sensor_server", {{"host", std::string("192.168.0.20")}});
+// or over Wi-Fi, with the address the app shows:
+// android_srf::SensorServerNode phone(context, "sensor_server", {{"host", std::string("PHONE_IP")}});
 ```
 
 | Node parameter | Default | Meaning |
@@ -171,7 +215,7 @@ android_srf::SensorServerNode phone(context, "sensor_server", {{"host", std::str
 | `imu_topic` | `imu/data` | Topic name (read-only) |
 | `imu_frame` | `imu_link` | Frame of the IMU (read-only) |
 | `gps_topic` / `gps_frame` | `gps/fix` / `gps` | Topic and frame of the position (read-only) |
-| `diagnostics_period` / `data_timeout` | `1.0` / `1.0` s | Health report interval; without data for this long the status is a warning. Changeable at run time |
+| `diagnostics_period` / `data_timeout` | `1.0` / `1.0` s | Health report interval; without data for this long (GPS: 10 s more) the status is a warning. Changeable at run time |
 | `diagnostics_name` | `Android` | Name in the `diagnostics` status. Changeable at run time |
 
 The node publishes its health on `diagnostics` once a second: connected, imu_rate · gps_rate (Hz, or `off`), orientation (`on`, or `none` when the phone has no such sensor), bad_messages, sample_age (s), clock_offset (s: `header.stamp` minus the phone's own time), angular_speed (°/s), acceleration (the length of the vector, about 9.8 at rest).
@@ -193,7 +237,7 @@ request.parameters.push_back({"enable_imu", srf_engine::parameter_value_message(
 context.services().call<SetParametersRequest, SetParametersResponse>("sensor_server/set_parameters", request);
 ```
 
-The `srf` command has no parameter command yet.
+- From a terminal, with the [srf](https://github.com/dooboostore-robotics/srf) command: `srf param set sensor_server enable_imu false`.
 
 ### With an EKF
 
@@ -244,7 +288,22 @@ This is described in the app's [README](https://github.com/umer0586/SensorServer
 
 This driver drops what does not fit: messages that are not JSON or not one of these sensors, fewer than 3 values, values that are not numbers or beyond ±10⁶, no timestamp, rotation vectors whose length is not 1, and positions that are not on Earth. A reading that comes twice is used once.
 
+## Measured
+
+On a laptop against the stand-in for the phone, one run of the tests (2026-12-23). **Nothing was measured with a real Android phone**, and not measured yet on a robot.
+
+| What | Result |
+|---|---|
+| `imu/data` with all three sensors at 200 Hz for 3 s | 600 of 600 messages |
+| Time between two of them | half within 5.00 ms, 95 % within 5.38 ms, longest 8.30 ms |
+
+Not known: the rate a phone reaches, the delay and losses over USB and Wi-Fi, CPU load, how good the orientation is.
+
 ## Viewer plugins
+
+![Android tab of the web viewer: graphs of acceleration, turning speed, orientation and message rate, the way the phone is held, and the status panel](docs/images/android-view.png)
+
+*The web plugin with the simulated phone lying flat on a robot that is not moving. This is not a real Android phone.*
 
 Optional plugins for the [srf-viz](https://github.com/dooboostore-robotics/srf-viz) viewers. They use only topics and the parameter service, never the device, so they work from a viewer on another machine. "no data" when nothing arrived for 3 s.
 
@@ -292,6 +351,7 @@ android_srf::SensorServerNode node(context, "sensor_server", {{"port", phone.por
 | What | Value | Where from |
 |---|---|---|
 | Turn rate, acceleration | from the robot's true pose at the place of the phone, interpolated to the time of each reading | — |
+| Rate | 200 Hz (`options.phone.rate`) | Sampling Rate 5000 in the app |
 | White noise | 8.0·10⁻⁵ rad/s/√Hz, 1.4·10⁻³ m/s²/√Hz | Bosch BMI160, still for 111 hours: [TUM VI](https://arxiv.org/abs/1804.06120) |
 | Bias walk | 2.2·10⁻⁶ rad/s²/√Hz, 8.6·10⁻⁵ m/s³/√Hz | the same |
 | Bias at the start | σ 0.002 rad/s, 0.05 m/s² | assumed |
@@ -301,7 +361,7 @@ android_srf::SensorServerNode node(context, "sensor_server", {{"port", phone.por
 | Orientation | true tilt, constant heading error of σ 10°; the world's x is east, y north | assumed |
 | GPS | the robot's true position around `options.gps_origin` (45° N 10° E, 100 m), with an error that wanders within about a minute: σ 3 m across, 6 m up | assumed: open sky |
 
-All of these are options (`options.phone`: srf-simulator's `sensors/phone_imu.hpp`); `noisy = false` switches the noise off. The same seed gives the same values. The stamps of `imu/data` were a constant 10 ms late from 0.3 to 5 times real time; at 20 times, a hiccup of the computer of 50 ms is a whole second for the node and can throw single stamps off. `sim/` is built only where srf-simulator has that header.
+All of these are options (`options.phone`: srf-simulator's `sensors/phone_imu.hpp`); `noisy = false` switches the noise off. The same seed gives the same values. The stamps of `imu/data` were a constant 10 ms late from 0.3 to 5 times real time (measured then, 2026-12-22); at 20 times, a hiccup of the computer of 50 ms is a whole second for the node and can throw single stamps off. `sim/` is built only where srf-simulator has that header.
 
 ## Adding another app
 
