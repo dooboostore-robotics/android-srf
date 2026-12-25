@@ -22,8 +22,8 @@ SRF_TEST(android_screen_shows_device_values) {
   srf_viz::tui::TuiDriver drive(app, 120, 30);
 
   drive.press("x");  // 탭 글자 = 바로 그 탭
-  CHECK(drive.shows("메인 › Android"));
-  CHECK(drive.shows("Android: 데이터 없음"));
+  CHECK(drive.shows("Main › Android"));
+  CHECK(drive.shows("Android: no data"));
 
   msgs::DiagnosticArray array;
   msgs::DiagnosticStatus other;  // 다른 장치 — 보이면 안 된다
@@ -41,11 +41,11 @@ SRF_TEST(android_screen_shows_device_values) {
     drive.draw();
   }
   CHECK(drive.shows("Android  warming up"));
-  CHECK(drive.shows("IMU          199.8 Hz · 방향 있음"));
-  CHECK(drive.shows("도는 빠르기  31.5 °/s"));
-  CHECK(drive.shows("가속도       9.810 m/s²"));
-  CHECK(drive.shows("깨진 메시지  2"));
-  CHECK(drive.shows("값 나이      0.010 s · 연결 true"));
+  CHECK(drive.shows("IMU          199.8 Hz · with orientation"));
+  CHECK(drive.shows("turning      31.5 °/s"));
+  CHECK(drive.shows("acceleration 9.810 m/s²"));
+  CHECK(drive.shows("bad messages 2"));
+  CHECK(drive.shows("sample age   0.010 s · connected true"));
   CHECK(drive.shows("SHOULD_NOT_SHOW") == false);
 }
 
@@ -57,7 +57,7 @@ SRF_TEST(android_screen_switches_a_topic_through_the_node_parameter) {
   app.install(std::make_unique<android_srf::viz::AndroidTuiPlugin>());
   srf_viz::tui::TuiDriver drive(app, 120, 30);
   drive.press("x");
-  CHECK(drive.shows("IMU — ○ 꺼짐"));
+  CHECK(drive.shows("IMU: ○ off"));
 
   msgs::DiagnosticArray array;
   array.status.resize(1);
@@ -75,21 +75,21 @@ SRF_TEST(android_screen_switches_a_topic_through_the_node_parameter) {
     CHECK(imu.value() == expected);
     for (int i = 0; i < 20; ++i) std::this_thread::sleep_for(5ms), drive.draw();  // 처리 중 창이 닫힌다
   };
-  press_until("off", "IMU — ○ 꺼짐", true);
-  press_until("200.0", "IMU — ● 켜짐", false);
+  press_until("off", "IMU: ○ off", true);
+  press_until("200.0", "IMU: ● on", false);
 }
 
 SRF_TEST(android_tab_says_why_there_is_nothing_to_see) {
   using android_srf::viz::trouble;
   const auto has = [](const std::string& text, const char* what) { return text.find(what) != std::string::npos; };
-  CHECK(has(trouble(std::nullopt, "Android", "sensor_server"), "sensor_server 노드가 켜져 있는지"));
+  CHECK(has(trouble(std::nullopt, "Android", "sensor_server"), "sensor_server runs on the chosen robot"));
   msgs::DiagnosticStatus status;
   status.level = 2;
   status.message = "plug it in";
   status.values = {{"connected", "false"}};
-  CHECK(has(trouble(status, "Android", "sensor_server"), "연결 안 됨 — plug it in"));
+  CHECK(has(trouble(status, "Android", "sensor_server"), "is not connected: plug it in"));
   status.values = {{"connected", "true"}, {"imu_rate", "off"}};
-  CHECK(has(trouble(status, "Android", "sensor_server"), "imu 단추로 켠다"));
+  CHECK(has(trouble(status, "Android", "sensor_server"), "with the imu button"));
   status.values[1].value = "0.0";
   CHECK(has(trouble(status, "Android", "sensor_server"), "plug it in"));  // the node's own words
   status.values[1].value = "99.8";

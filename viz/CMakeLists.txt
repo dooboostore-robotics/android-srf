@@ -43,3 +43,5 @@ if(TARGET srf_viz::tui AND TARGET android_srf_viz_core AND NOT TARGET android_sr
     add_test(NAME android_srf_viz_tests COMMAND android_srf_viz_tests)
   endif()
 endif()
+
+srf_engine_translations(android_srf_viz_core android_srf_viz_qt android_srf_viz_web)  # ../lang/ko.json

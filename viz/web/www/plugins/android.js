@@ -4,6 +4,7 @@
 //   Right panel "Android": status, message, rates, sample age, clock offset, position, the topics to read, then one on/off button per kind of data (the
 //     node's enable_* parameters through params/set; the state comes back in the same status).
 // Module URL options: ?status=<diagnostics name> · ?node=<SensorServerNode> · ?imu=<imu topic> · ?gps=<gps topic>
+import { tr } from '../i18n.js';
 import { attitude } from './attitude.js';
 import { axisLines, timeChart } from './time_chart.js';
 import { topicPicker } from './topic_picker.js';
@@ -47,16 +48,16 @@ export function init(host) {
 
   // ---- right panel: status, then the switches ----
   const body = host.addPanel('Android');
-  const status = row(body, 'status');
+  const status = row(body, tr('status'));
   const rates = STREAMS.map(([, , label]) => row(body, label));
-  const orientation = row(body, 'orientation');
-  const turning = row(body, 'turning');
-  const acceleration = row(body, 'acceleration');
-  const bad = row(body, 'bad messages');
-  const age = row(body, 'sample age');
+  const orientation = row(body, tr('orientation'));
+  const turning = row(body, tr('turning'));
+  const acceleration = row(body, tr('acceleration'));
+  const bad = row(body, tr('bad messages'));
+  const age = row(body, tr('sample age'));
   for (const node of [...rates, turning, acceleration]) node.style.fontWeight = '600';
-  const clock = row(body, 'clock offset');
-  const position = row(body, 'position');
+  const clock = row(body, tr('clock offset'));
+  const position = row(body, tr('position'));
   const buttons = buttonRow(body);
   const toggles = STREAMS.map(([key, param, label]) => {
     const b = button(buttons, label, async () => {
@@ -66,9 +67,9 @@ export function init(host) {
         .catch((error) => ({ results: [{ successful: false, reason: error.message }] }));
       b.disabled = false;
       const result = (r.results || [])[0] || {};
-      host.toast?.(result.successful ? `${label}: ${next ? 'on' : 'off'}` : `${label}: ${result.reason || 'failed'}`);
+      host.toast?.(result.successful ? `${label}: ${next ? tr('on') : tr('off')}` : `${label}: ${result.reason || tr('failed')}`);
     });
-    b.title = `${NODE} parameter ${param}`;
+    b.title = tr('%s parameter %s', NODE, param);
     return b;
   });
 
@@ -85,11 +86,11 @@ export function init(host) {
   const chart = timeChart(content);
   bar.append(element('span', 'title', 'Android'), now, chart.controls);
   const cells = {
-    acceleration: chart.cell({ title: '가속도', unit: 'm/s²', lines: axisLines(), minRange: 2 }),
-    turning: chart.cell({ title: '도는 빠르기', unit: '°/s', lines: axisLines(), minRange: 10, digits: 1 }),
-    orientation: chart.cell({ title: '방향', unit: '°', lines: axisLines('roll', 'pitch', 'yaw'), minRange: 10, wrap: 360, digits: 1 }),
-    rate: chart.cell({ title: '초당 횟수', unit: 'Hz', lines: STREAMS.map(([, , , line]) => line), gap: 3, minRange: 10, floor: 0, digits: 1 }),
-    gps: chart.cell({ title: 'GPS 오차 (σ)', unit: 'm', lines: [{ name: '옆으로', color: '#cdd6e4' }, { name: '위로', color: '#f0b35a' }], gap: 5, minRange: 5, floor: 0, digits: 1, optional: true }),
+    acceleration: chart.cell({ title: tr('acceleration'), unit: 'm/s²', lines: axisLines(), minRange: 2 }),
+    turning: chart.cell({ title: tr('turning'), unit: '°/s', lines: axisLines(), minRange: 10, digits: 1 }),
+    orientation: chart.cell({ title: tr('orientation'), unit: '°', lines: axisLines('roll', 'pitch', 'yaw'), minRange: 10, wrap: 360, digits: 1 }),
+    rate: chart.cell({ title: tr('messages per second'), unit: 'Hz', lines: STREAMS.map(([, , , line]) => line), gap: 3, minRange: 10, floor: 0, digits: 1 }),
+    gps: chart.cell({ title: tr('GPS error (σ)'), unit: 'm', lines: [{ name: tr('sideways'), color: '#cdd6e4' }, { name: tr('upward'), color: '#f0b35a' }], gap: 5, minRange: 5, floor: 0, digits: 1, optional: true }),
   };
   const side = element('div', 'android-side'), pose = element('div');
   side.append(pose);
@@ -98,10 +99,10 @@ export function init(host) {
 
   // Why there is nothing to see, and what to do about it ('' = all is well)
   const trouble = () => {
-    if (!fresh()) return `${NAME} 값이 오지 않는다 — 고른 로봇에 ${NODE} 노드가 켜져 있는지 본다`;
-    if (get('connected') !== 'true') return `${NAME} 연결 안 됨 — ${latest.message}`;
-    if (get('imu_rate') === 'off') return 'IMU 가 꺼져 있다 — 오른쪽 Android 패널의 imu 단추로 켠다';
-    if (imu.available === false) return `${imu.topic} 을(를) 지금 내는 곳이 없다 — 오른쪽 Android 패널에서 다른 토픽을 고른다`;
+    if (!fresh()) return tr('%s sends no values. Check that the node %s runs on the chosen robot', NAME, NODE);
+    if (get('connected') !== 'true') return tr('%s is not connected: %s', NAME, latest.message);
+    if (get('imu_rate') === 'off') return tr('The IMU is off. Turn it on with the imu button in the Android panel on the right');
+    if (imu.available === false) return tr('Nobody publishes %s now. Choose another topic in the %s panel on the right', imu.topic, 'Android');
     return Number(get('imu_rate')) > 0 ? '' : latest.message;
   };
   const pick = (options) => {  // settings: which topics this tab reads, above the switches
@@ -118,7 +119,7 @@ export function init(host) {
     cells.orientation.push(stamp, known ? rollPitchYaw(q) : []);
     phone.set(known ? q : null);
   };
-  const imu = pick({ label: 'imu topic', type: 'sensor_msgs/Imu', kind: 5, topic: IMU_TOPIC, key: 'android.imu', onMessage: onImu, onChange: () => chart.clear() });
+  const imu = pick({ label: tr('imu topic'), type: 'sensor_msgs/Imu', kind: 5, topic: IMU_TOPIC, key: 'android.imu', onMessage: onImu, onChange: () => chart.clear() });
 
 
   // ---- position ----
@@ -130,11 +131,11 @@ export function init(host) {
     const c = message.position_covariance_type > 0 ? message.position_covariance : null;
     cells.gps.push(message.header.stamp, c ? [Math.sqrt((c[0] + c[4]) / 2), Math.sqrt(c[8])] : []);
   };
-  pick({ label: 'gps topic', type: 'sensor_msgs/NavSatFix', kind: 22, topic: GPS_TOPIC, key: 'android.gps', onMessage: onFix, onChange: () => { fix = null; chart.clear(); } });
+  pick({ label: tr('gps topic'), type: 'sensor_msgs/NavSatFix', kind: 22, topic: GPS_TOPIC, key: 'android.gps', onMessage: onFix, onChange: () => { fix = null; chart.clear(); } });
   const place = () => {
-    if (get('gps_rate') === 'off') return 'off';
+    if (get('gps_rate') === 'off') return tr('off');
     if (!fix || performance.now() - fixAt > 5000) return '-';
-    if (fix.status.status < 0) return 'no fix';
+    if (fix.status.status < 0) return tr('no fix');
     const height = Number.isFinite(fix.altitude) ? ` · ${fix.altitude.toFixed(1)} m` : '';
     return `${fix.latitude.toFixed(6)}, ${fix.longitude.toFixed(6)}${height}`;
   };
@@ -143,7 +144,7 @@ export function init(host) {
     chart.notice(reason);
     if (reason) phone.set(null);
     if (!fresh()) {
-      setLevel(status, `no data (${NAME})`);
+      setLevel(status, tr('no data (%s)', NAME));
       for (const node of [...rates, orientation, turning, acceleration, bad, age, clock, position]) setLevel(node, '-');
       now.textContent = '';
       return;
@@ -151,14 +152,14 @@ export function init(host) {
     setLevel(status, latest.message || '-', LEVELS[Math.min(latest.level, 2)]);
     STREAMS.forEach(([key, , label], i) => {
       const off = get(key) === 'off';
-      setLevel(rates[i], off ? 'off' : `${get(key)} Hz`);
-      toggles[i].textContent = `${label} ${off ? 'on' : 'off'}`;
+      setLevel(rates[i], off ? tr('off') : `${get(key)} Hz`);
+      toggles[i].textContent = off ? tr('%s on', label) : tr('%s off', label);
     });
     setLevel(orientation, get('orientation'));
     setLevel(turning, `${get('angular_speed')} °/s`);
     setLevel(acceleration, `${get('acceleration')} m/s²`);
     setLevel(bad, get('bad_messages'));
-    setLevel(age, `${get('sample_age')} s · connected ${get('connected')}`);
+    setLevel(age, tr('%s s · connected %s', get('sample_age'), get('connected')));
     setLevel(clock, get('clock_offset') === '-' ? '-' : `${Number(get('clock_offset')).toFixed(3)} s`);
     setLevel(position, place());
     now.textContent = latest.message || '';
