@@ -34,14 +34,14 @@ srf_viz::core::Lines AndroidReport::lines() const {
   lines.push_back({""});
   const auto get = [&status](const char* key) { return srf_viz::core::DeviceStatus::value(status, key); };
   const std::string rate = get("imu_rate");
-  lines.push_back({row("IMU") + (rate == "off" ? std::string(srf_viz::tr("off")) : rate + " Hz · " + (get("orientation") == "none" ? srf_viz::tr("no orientation") : srf_viz::tr("with orientation"))), Tone::Normal, true});
-  lines.push_back({row(srf_viz::tr("turning")) + get("angular_speed") + " °/s", Tone::Normal, true});
-  lines.push_back({row(srf_viz::tr("acceleration")) + get("acceleration") + " m/s²", Tone::Normal, true});
+  lines.push_back({row("IMU") + (rate == "off" ? std::string(srf_viz::tr("android-srf.common.off")) : rate + " Hz · " + (get("orientation") == "none" ? srf_viz::tr("android-srf.android_report.no_orientation") : srf_viz::tr("android-srf.android_report.with_orientation"))), Tone::Normal, true});
+  lines.push_back({row(srf_viz::tr("android-srf.common.turning")) + get("angular_speed") + " °/s", Tone::Normal, true});
+  lines.push_back({row(srf_viz::tr("android-srf.common.acceleration")) + get("acceleration") + " m/s²", Tone::Normal, true});
   const std::string bad = get("bad_messages");
-  lines.push_back({row(srf_viz::tr("bad messages")) + bad, bad == "0" || bad == "-" ? Tone::Good : Tone::Warn, true});
+  lines.push_back({row(srf_viz::tr("android-srf.common.bad_messages")) + bad, bad == "0" || bad == "-" ? Tone::Good : Tone::Warn, true});
   if (const std::string gps = get("gps_rate"); gps != "off" && gps != "-") lines.push_back({row("GPS") + gps + " Hz", Tone::Normal, true});
-  lines.push_back({row(srf_viz::tr("sample age")) + srf_viz::i18n::text("%s s · connected %s", get("sample_age").c_str(), get("connected").c_str()), Tone::Dim});
-  if (const std::string clock = get("clock_offset"); clock != "-") lines.push_back({row(srf_viz::tr("clock offset")) + clock + " s", Tone::Dim});
+  lines.push_back({row(srf_viz::tr("android-srf.common.sample_age")) + srf_viz::i18n::text("android-srf.common.s_connected", get("sample_age").c_str(), get("connected").c_str()), Tone::Dim});
+  if (const std::string clock = get("clock_offset"); clock != "-") lines.push_back({row(srf_viz::tr("android-srf.common.clock_offset")) + clock + " s", Tone::Dim});
   return lines;
 }
 
@@ -50,11 +50,11 @@ std::string value(const srf_engine::msgs::DiagnosticStatus& status, const char* 
 }
 
 std::string trouble(const std::optional<srf_engine::msgs::DiagnosticStatus>& status, const std::string& name, const std::string& node) {
-  if (!status) return srf_viz::i18n::text("%s sends no values. Check that the node %s runs on the chosen robot", name.c_str(), node.c_str());
+  if (!status) return srf_viz::i18n::text("android-srf.common.sends_no_values_check_that", name.c_str(), node.c_str());
   const auto get = [&status](const char* key) { return srf_viz::core::DeviceStatus::value(*status, key); };
-  if (get("connected") != "true") return srf_viz::i18n::text("%s is not connected: %s", name.c_str(), status->message.c_str());
+  if (get("connected") != "true") return srf_viz::i18n::text("android-srf.common.is_not_connected", name.c_str(), status->message.c_str());
   const std::string rate = get("imu_rate");
-  if (rate == "off") return srf_viz::tr("The IMU is off. Turn it on with the imu button in the Android panel on the right");
+  if (rate == "off") return srf_viz::tr("android-srf.common.the_imu_is_off_turn");
   return rate == "-" || rate == "0.0" ? status->message : "";
 }
 

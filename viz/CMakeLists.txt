@@ -44,4 +44,4 @@ if(TARGET srf_viz::tui AND TARGET android_srf_viz_core AND NOT TARGET android_sr
   endif()
 endif()
 
-srf_engine_translations(android_srf_viz_core android_srf_viz_qt android_srf_viz_web)  # ../lang/ko.json
+srf_engine_translations(android_srf_viz_core android_srf_viz_qt android_srf_viz_web)  # ../artifacts/lang
