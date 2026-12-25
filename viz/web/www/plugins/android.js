@@ -5,8 +5,7 @@
 //     node's enable_* parameters through params/set; the state comes back in the same status).
 // Module URL options: ?status=<diagnostics name> · ?node=<SensorServerNode> · ?imu=<imu topic> · ?gps=<gps topic>
 import { tr } from '../i18n.js';
-import { attitude } from './attitude.js';
-import { axisLines, timeChart } from './time_chart.js';
+import { axisLines } from './time_chart.js';
 import { button, buttonRow, element, row, setLevel } from './util.js';
 
 const params = new URL(import.meta.url).searchParams;
@@ -82,7 +81,8 @@ export function init(host) {
   const tab = element('div', 'android-tab'), bar = element('div', 'android-bar'), now = element('span', 'now'), content = element('div', 'android-body');
   tab.append(bar, content);
   view.panel.append(tab);
-  const chart = timeChart(content);
+  const chart = document.createElement('srf-time-chart');
+  content.append(chart);
   bar.append(element('span', 'title', 'Android'), now, chart.controls);
   const cells = {
     acceleration: chart.cell({ title: tr('acceleration'), unit: 'm/s²', lines: axisLines(), minRange: 2 }),
@@ -94,7 +94,9 @@ export function init(host) {
   const side = element('div', 'android-side'), pose = element('div');
   side.append(pose);
   content.append(side);
-  const phone = attitude(pose, [0.5, 1, 0.07]);
+  const phone = document.createElement('srf-attitude');
+  phone.box = [0.5, 1, 0.07];
+  pose.append(phone);
 
   // Why there is nothing to see, and what to do about it ('' = all is well)
   const trouble = () => {
