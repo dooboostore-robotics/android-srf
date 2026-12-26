@@ -31,6 +31,7 @@
 #include "srf_viz/qt/time_chart.hpp"
 #include "srf_viz/qt/topic_picker.hpp"
 #include "srf_viz/qt/viz_model.hpp"
+#include "srf_viz/qt/translator.hpp"
 
 namespace android_srf::viz {
 
@@ -45,7 +46,7 @@ enum Cell : std::size_t { kAcceleration, kTurning, kOrientation, kRate, kGpsErro
 
 QLabel* add_row(QGridLayout& grid, QWidget* panel, const char* label) {
   const int row = grid.rowCount();
-  grid.addWidget(new QLabel(QObject::tr(label), panel), row, 0);
+  grid.addWidget(srf_viz::qt::say(new QLabel(panel), label), row, 0);
   auto* value = new QLabel("-", panel);
   value->setTextInteractionFlags(Qt::TextSelectableByMouse);
   value->setWordWrap(true);
@@ -70,12 +71,12 @@ struct AndroidQtPlugin::State {
   State() {
     using srf_viz::core::axis_lines;
     std::vector<srf_viz::core::TimeChartLine> rates;
-    for (const auto& stream : kStreams) rates.push_back({srf_viz::tr(stream.label), stream.color});
-    chart->add_cell({.title = srf_viz::tr("android-srf.common.acceleration"), .unit = "m/s²", .lines = axis_lines(), .min_range = 2.0});
-    chart->add_cell({.title = srf_viz::tr("android-srf.common.turning"), .unit = "°/s", .lines = axis_lines(), .min_range = 10.0, .digits = 1});
-    chart->add_cell({.title = srf_viz::tr("android-srf.android.orientation"), .unit = "°", .lines = axis_lines("roll", "pitch", "yaw"), .min_range = 10.0, .wrap = 360.0, .digits = 1});
-    chart->add_cell({.title = srf_viz::tr("android-srf.android.messages_per_second"), .unit = "Hz", .lines = std::move(rates), .gap = 3.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
-    chart->add_cell({.title = srf_viz::tr("android-srf.android.gps_error"), .unit = "m", .lines = {{srf_viz::tr("android-srf.android.sideways"), 0xcdd6e4}, {srf_viz::tr("android-srf.android.upward"), 0xf0b35a}}, .gap = 5.0, .min_range = 5.0, .floor = 0.0, .digits = 1, .optional = true});
+    for (const auto& stream : kStreams) rates.push_back({stream.label, stream.color});
+    chart->add_cell({.title = srf_viz::i18n::tr_later("android-srf.common.acceleration"), .unit = "m/s²", .lines = axis_lines(), .min_range = 2.0});
+    chart->add_cell({.title = srf_viz::i18n::tr_later("android-srf.common.turning"), .unit = "°/s", .lines = axis_lines(), .min_range = 10.0, .digits = 1});
+    chart->add_cell({.title = srf_viz::i18n::tr_later("android-srf.android.orientation"), .unit = "°", .lines = axis_lines("roll", "pitch", "yaw"), .min_range = 10.0, .wrap = 360.0, .digits = 1});
+    chart->add_cell({.title = srf_viz::i18n::tr_later("android-srf.android.messages_per_second"), .unit = "Hz", .lines = std::move(rates), .gap = 3.0, .min_range = 10.0, .floor = 0.0, .digits = 1});
+    chart->add_cell({.title = srf_viz::i18n::tr_later("android-srf.android.gps_error"), .unit = "m", .lines = {{srf_viz::i18n::tr_later("android-srf.android.sideways"), 0xcdd6e4}, {srf_viz::i18n::tr_later("android-srf.android.upward"), 0xf0b35a}}, .gap = 5.0, .min_range = 5.0, .floor = 0.0, .digits = 1, .optional = true});
   }
   std::optional<srf_engine::msgs::DiagnosticStatus> current() {  // not older than 3 s
     std::lock_guard<std::mutex> lock(mutex);
@@ -207,17 +208,17 @@ void AndroidQtPlugin::add_dock() {
   age_ = add_row(*grid, panel, srf_viz::i18n::tr_later("android-srf.common.sample_age"));
   clock_ = add_row(*grid, panel, srf_viz::i18n::tr_later("android-srf.common.clock_offset"));
   position_ = add_row(*grid, panel, srf_viz::i18n::tr_later("android-srf.android.position"));
-  imu_picker_ = new srf_viz::qt::TopicPicker(host_->model(), {QObject::tr("android-srf.android.imu_topic"), "sensor_msgs/Imu", QString::fromStdString(imu_topic_), "android.imu"}, panel);
+  imu_picker_ = new srf_viz::qt::TopicPicker(host_->model(), {srf_viz::i18n::tr_later("android-srf.android.imu_topic"), "sensor_msgs/Imu", QString::fromStdString(imu_topic_), "android.imu"}, panel);
   QObject::connect(imu_picker_, &srf_viz::qt::TopicPicker::changed, dock_, [this](const QString& topic) { state_->chart->clear(); listen_imu(topic.toStdString()); });
   grid->addWidget(imu_picker_, grid->rowCount(), 0, 1, 2);
-  gps_picker_ = new srf_viz::qt::TopicPicker(host_->model(), {QObject::tr("android-srf.android.gps_topic"), "sensor_msgs/NavSatFix", QString::fromStdString(gps_topic_), "android.gps"}, panel);
+  gps_picker_ = new srf_viz::qt::TopicPicker(host_->model(), {srf_viz::i18n::tr_later("android-srf.android.gps_topic"), "sensor_msgs/NavSatFix", QString::fromStdString(gps_topic_), "android.gps"}, panel);
   QObject::connect(gps_picker_, &srf_viz::qt::TopicPicker::changed, dock_, [this](const QString& topic) { state_->chart->clear(); listen_gps(topic.toStdString()); });
   grid->addWidget(gps_picker_, grid->rowCount(), 0, 1, 2);
   // Topics on/off: the node's parameters; the state comes back with the next diagnostics (~1 s)
   auto* buttons = new QHBoxLayout;
   for (std::size_t i = 0; i < kStreams.size(); ++i) {
-    buttons_[i] = new QPushButton(QObject::tr(kStreams[i].panel), panel);
-    buttons_[i]->setToolTip(QObject::tr("android-srf.android.parameter").arg(QString::fromStdString(node_), kStreams[i].parameter));
+    buttons_[i] = srf_viz::qt::say(new QPushButton(panel), kStreams[i].panel);
+    srf_viz::qt::on_language(buttons_[i], [this, i] { buttons_[i]->setToolTip(QObject::tr("android-srf.android.parameter").arg(QString::fromStdString(node_), kStreams[i].parameter)); });
     QObject::connect(buttons_[i], &QPushButton::clicked, dock_, [this, i] { toggle(i); });
     buttons->addWidget(buttons_[i]);
   }
