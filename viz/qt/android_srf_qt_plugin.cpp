@@ -19,6 +19,7 @@
 #include <mutex>
 #include <numbers>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -30,6 +31,7 @@
 #include "srf_viz/qt/attitude_view.hpp"
 #include "srf_viz/qt/time_chart.hpp"
 #include "srf_viz/qt/topic_picker.hpp"
+#include "srf_viz/qt/background.hpp"
 #include "srf_viz/qt/viz_model.hpp"
 #include "srf_viz/qt/translator.hpp"
 
@@ -139,10 +141,13 @@ AndroidQtPlugin::AndroidQtPlugin(std::string status_name, std::string node, std:
 void AndroidQtPlugin::toggle(std::size_t stream) {
   const auto status = state_->current();
   const bool on = status && value(*status, kStreams[stream].rate, "off") != "off";
-  std::string error;
-  const bool ok = host_->model().set_parameters(node_, {{kStreams[stream].parameter, srf_engine::ParamValue{!on}}}, error);
-  host_->window().statusBar()->showMessage(
-      QString("%1: %2").arg(QObject::tr(kStreams[stream].panel), ok ? (!on ? QObject::tr("android-srf.android.on") : QObject::tr("android-srf.common.off")) : QString::fromStdString(error)), 4000);
+  srf_viz::qt::run_in_background(dock_, [&model = host_->model(), node = node_, stream, on] {
+    if (std::string error; !model.set_parameters(node, {{kStreams[stream].parameter, srf_engine::ParamValue{!on}}}, error)) throw std::runtime_error(error);
+    return true;
+  }, [this, stream, on](std::optional<bool> ok, const std::string& error) {
+    host_->window().statusBar()->showMessage(
+        QString("%1: %2").arg(QObject::tr(kStreams[stream].panel), ok ? (!on ? QObject::tr("android-srf.android.on") : QObject::tr("android-srf.common.off")) : QString::fromStdString(error)), 4000);
+  });
 }
 
 void AndroidQtPlugin::initialize(srf_viz::qt::VizHost& host) {

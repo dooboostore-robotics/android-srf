@@ -18,6 +18,7 @@ Not yet tried with a real Android phone: tested against a stand-in for the app.
 
 ### Fixed
 
+- Qt: the switches of the streams do not hold up the window while the robot does not answer.
 - `SensorServerNode` no longer reports "the app closed the connection…" on `diagnostics` and in the log while it is being destroyed.
 
 ### Added
