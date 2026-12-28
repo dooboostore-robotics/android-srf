@@ -6,8 +6,8 @@
 
 namespace android_srf::viz {
 
-// Android for the web viewer: the browser module /plugins/android.js (this repo's viz/web/www, which configure() adds to the gateway's
-// static folders). Main tab "Android": live graphs and attitude. Right panel "Android": the diagnostics status, then the settings
+// Android for the web viewer: the browser module /android_srf.js (made from viz/web/index.ts; this repo's artifacts/viz/web, which
+// configure() adds to the gateway's static folders). Main tab "Android": live graphs and attitude. Right panel "Android": the diagnostics status, then the settings
 // (params/set). See README "Viewer plugins". The topics are forwarded to the browser. Names other than the defaults reach the module as
 // ?status= · ?node= · ?imu= · ?gps=.
 class AndroidWebPlugin final : public srf_viz::web::VizWebPlugin {

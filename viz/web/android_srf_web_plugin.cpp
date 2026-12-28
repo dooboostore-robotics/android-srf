@@ -31,7 +31,7 @@ std::string module_path(const std::string& status_name, const std::string& node,
   add("node", node, "sensor_server");
   add("imu", imu_topic, "imu/data");
   add("gps", gps_topic, "gps/fix");
-  return "/plugins/android.js" + query;
+  return "/android_srf.js" + query;
 }
 
 }  // namespace
