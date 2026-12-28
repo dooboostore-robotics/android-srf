@@ -317,7 +317,7 @@ Optional plugins for the [srf-viz](https://github.com/dooboostore-robotics/srf-v
 | Terminal | `android_srf::viz_tui` (`viz/tui/android_plugin.hpp`) | `registry.add("android", [] { return std::make_unique<android_srf::viz::AndroidTuiPlugin>(); });` | `android` (main menu, key `x` → "Android" screen) |
 | Web | `android_srf::viz_web` (`viz/web/android_srf_web_plugin.hpp`) | `android_srf::viz::register_web_plugin(registry);` | `android` (tab and panel "Android") |
 
-Each `register_*_plugin` and `AndroidTuiPlugin` take two optional names: the node's `diagnostics_name` (default `"Android"`) and the node's own name (default `"sensor_server"`), which the switches use. The Qt and web ones also take the topics to start with (`imu/data`, `gps/fix`); what the user picks in the panel wins. The web plugin's `configure()` adds this repo's `artifacts/viz/web` (holding `android_srf.js`, built from `viz/web/*.ts`) to the gateway's static folders, so the app needs no copy of the JS.
+Each `register_*_plugin` and `AndroidTuiPlugin` take two optional names: the node's `diagnostics_name` (default `"Android"`) and the node's own name (default `"sensor_server"`), which the switches use. The Qt and web ones also take the topics to start with (`imu/data`, `gps/fix`); what the user picks in the panel wins. The web plugin's `configure()` adds this repo's `artifacts/viz/web` (holding `android_srf.js`, built from `viz/web/front/*.ts`) to the gateway's static folders, so the app needs no copy of the JS.
 
 Each library is built only where its srf-viz target exists (`srf_viz::qt`, `srf_viz::tui`, `srf_viz::web`). An app viewer adds `viz/` itself — adding it more than once is safe:
 
