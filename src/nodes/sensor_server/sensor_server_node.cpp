@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "srf_engine/msgs.hpp"
-#include "srf_engine/topic.hpp"
 #include "srf_engine/util/strings.hpp"
 
 namespace android_srf {

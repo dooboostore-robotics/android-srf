@@ -13,7 +13,6 @@
 #include "android_srf/nodes/sensor_server/sensor_server_protocol.hpp"
 #include "android_srf/web_socket_client.hpp"
 #include "srf_engine/node.hpp"
-#include "srf_engine/time/timer.hpp"
 
 namespace android_srf {
 
