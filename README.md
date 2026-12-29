@@ -316,7 +316,7 @@ Optional plugins for the [srf-viz](https://github.com/dooboostore-robotics/srf-v
 | Viewer | Library (`viz/`) | Register in the viewer's main | Plugin id |
 |---|---|---|---|
 | Qt | `android_srf::viz_qt` (`viz/qt/android_srf_qt_plugin.hpp`) | `android_srf::viz::register_qt_plugin(registry);` | `android` (tab and dock "Android") |
-| Terminal | `android_srf::viz_tui` (`viz/tui/android_plugin.hpp`) | `registry.add("android", [] { return std::make_unique<android_srf::viz::AndroidTuiPlugin>(); });` | `android` (main menu, key `x` → "Android" screen) |
+| Terminal | `android_srf::viz_tui` (`viz/tui/android_plugin.hpp`) | `registry.add("android", [] { return std::make_unique<android_srf::viz::AndroidTuiPlugin>(); });` | `android` (main menu → "Android" screen) |
 | Web | `android_srf::viz_web` (`viz/web/android_srf_web_plugin.hpp`) | `android_srf::viz::register_web_plugin(registry);` | `android` (tab and panel "Android") |
 
 Each `register_*_plugin` and `AndroidTuiPlugin` take two optional names: the node's `diagnostics_name` (default `"Android"`) and the node's own name (default `"sensor_server"`), which the switches use. The Qt and web ones also take the topics to start with (`imu/data`, `gps/fix`); what the user picks in the panel wins. The web plugin's `configure()` adds this repo's `artifacts/viz/web` (holding `android_srf.js`, built from `viz/web/front/*.ts`) to the gateway's static folders, so the app needs no copy of the JS.

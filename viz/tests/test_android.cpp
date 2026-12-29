@@ -21,7 +21,7 @@ SRF_TEST(android_screen_shows_device_values) {
   app.install(std::make_unique<android_srf::viz::AndroidTuiPlugin>());
   srf_viz::tui::TuiDriver drive(app, 120, 30);
 
-  drive.press("x");  // 탭 글자 = 바로 그 탭
+  drive.open_tab("x");
   CHECK(drive.shows("Main › Android"));
   CHECK(drive.shows("Android: no data"));
 
@@ -56,7 +56,7 @@ SRF_TEST(android_screen_switches_a_topic_through_the_node_parameter) {
   srf_viz::tui::App app(context, {.title = "t"});
   app.install(std::make_unique<android_srf::viz::AndroidTuiPlugin>());
   srf_viz::tui::TuiDriver drive(app, 120, 30);
-  drive.press("x");
+  drive.open_tab("x");
   CHECK(drive.shows("IMU: ○ off"));
 
   msgs::DiagnosticArray array;
