@@ -142,7 +142,7 @@ You should see `100% tests passed, 0 tests failed out of 1` (`android_srf_tests`
 SRF_TEST_FILTER=sensor_server_node ./build/android_srf_tests
 ```
 
-This runs `SensorServerNode` against a stand-in for the phone ([simulator/include/android_srf/simulator/fake_phone.hpp](simulator/include/android_srf/simulator/fake_phone.hpp), a WebSocket server) and checks that it publishes the IMU, loses nothing at 200 Hz, is switched off and on while it runs, opens the GPS only while it is enabled, connects again, does without a rotation vector, says what is wrong, and ends quickly. You should see ten `[ OK ] sensor_server_node_…` lines, the measured arrival interval, and `all tests passed (10 ran)`. With a phone, follow [On the phone](#on-the-phone) and create the node as shown in [Use it in your srf project](#use-it-in-your-srf-project).
+This runs `SensorServerNode` against a stand-in for the phone ([simulator/include/android_srf/simulator/fake_phone.hpp](simulator/include/android_srf/simulator/fake_phone.hpp), a WebSocket server) and checks that it publishes the IMU, loses nothing at 200 Hz, is switched off and on while it runs, opens the GPS only while it is enabled, connects again, does without a rotation vector, says what is wrong, and ends quickly. You should see twelve `[ OK ] sensor_server_node_…` lines, the measured arrival interval, and `all tests passed (12 ran)`. With a phone, follow [On the phone](#on-the-phone) and create the node as shown in [Use it in your srf project](#use-it-in-your-srf-project).
 
 ### 7. Use it in your project
 
@@ -219,6 +219,8 @@ android_srf::SensorServerNode phone(context);  // USB: imu/data and diagnostics,
 | `diagnostics_name` | `Android` | Name in the `diagnostics` status. Changeable at run time |
 
 The node publishes its health on `diagnostics` once a second: connected, imu_rate · gps_rate (Hz, or `off`), orientation (`on`, or `none` when the phone has no such sensor), bad_messages, sample_age (s), clock_offset (s: `header.stamp` minus the phone's own time), angular_speed (°/s), acceleration (the length of the vector, about 9.8 at rest).
+
+`SensorServerNode` has states ([lifecycle](https://github.com/dooboostore-robotics/srf-engine/blob/main/docs/lifecycle.md)): `active` with the first data of the phone, `inactive` while there is no connection, and `active` again when the data is back. `sensor_server/change_state` with `deactivate` stops all its topics and keeps the connections, `cleanup` closes them; a node a person deactivated stays off until a person activates it. No app needs to do anything.
 
 ### Switching the topic on and off
 

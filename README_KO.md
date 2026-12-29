@@ -142,7 +142,7 @@ ctest --test-dir build --output-on-failure
 SRF_TEST_FILTER=sensor_server_node ./build/android_srf_tests
 ```
 
-`SensorServerNode` 를 가짜 폰 ([simulator/include/android_srf/simulator/fake_phone.hpp](simulator/include/android_srf/simulator/fake_phone.hpp), WebSocket 서버) 에 연결해 돌린다. IMU 를 내는지, 200 Hz 에서 하나도 안 빠지는지, 도는 동안 꺼지고 켜지는지, GPS 는 켠 동안만 여는지, 끊기면 다시 붙는지, 방향 센서 없이도 되는지, 잘못된 것을 알려 주는지, 바로 끝나는지 확인한다. `[ OK ] sensor_server_node_…` 열 줄과 잰 도착 간격, `all tests passed (10 ran)` 이 나와야 한다. 폰이 있으면 [폰에서 할 일](#폰에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 노드를 만든다.
+`SensorServerNode` 를 가짜 폰 ([simulator/include/android_srf/simulator/fake_phone.hpp](simulator/include/android_srf/simulator/fake_phone.hpp), WebSocket 서버) 에 연결해 돌린다. IMU 를 내는지, 200 Hz 에서 하나도 안 빠지는지, 도는 동안 꺼지고 켜지는지, GPS 는 켠 동안만 여는지, 끊기면 다시 붙는지, 방향 센서 없이도 되는지, 잘못된 것을 알려 주는지, 바로 끝나는지 확인한다. `[ OK ] sensor_server_node_…` 열두 줄과 잰 도착 간격, `all tests passed (12 ran)` 이 나와야 한다. 폰이 있으면 [폰에서 할 일](#폰에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 노드를 만든다.
 
 ### 7. 내 프로젝트에서 사용하기
 
@@ -219,6 +219,8 @@ android_srf::SensorServerNode phone(context);  // USB: 소멸될 때까지 imu/d
 | `diagnostics_name` | `Android` | `diagnostics` 상태에 쓰이는 이름. 실행 중 변경 가능 |
 
 노드는 자기 상태를 1초마다 `diagnostics` 로 낸다: connected, imu_rate · gps_rate (Hz, 끄면 `off`), orientation (`on`, 폰에 그 센서가 없으면 `none`), bad_messages, sample_age (s), clock_offset (s: `header.stamp` 에서 폰의 원래 시각을 뺀 것), angular_speed (°/s), acceleration (벡터의 길이, 가만히 있으면 약 9.8).
+
+`SensorServerNode` 에는 상태가 있다 ([lifecycle](https://github.com/dooboostore-robotics/srf-engine/blob/main/docs/lifecycle_KO.md)): 휴대폰의 데이터가 처음 오면 `active`, 연결이 없는 동안 `inactive`, 다시 오면 다시 `active` 다. `sensor_server/change_state` 에 `deactivate` 를 주면 연결을 둔 채 토픽을 모두 멈추고, `cleanup` 은 연결을 닫는다. 사람이 끈 노드는 사람이 켤 때까지 꺼져 있다. 앱이 할 일은 없다.
 
 ### 토픽 켜고 끄기
 

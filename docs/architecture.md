@@ -72,6 +72,8 @@ The stamp: the gyroscope message that came fastest gives the offset between the 
 
 If the app closes with 4001 again without the rotation vector, the node goes back and forth between the two requests: this phone lacks the gyroscope or the accelerometer.
 
+The node itself is a `LifecycleNode`: `active` from the first data of the phone on a connection, `inactive` while there is no connection, and `inactive` for as long as a person switched it off. A connection that falls silent stays `active`; `diagnostics` warns.
+
 ## Messages
 
 What the app sends: [messages](messages.md). This repository defines no srf message: it publishes `Imu`, `NavSatFix` and `DiagnosticArray` of [srf-engine](https://github.com/dooboostore-robotics/srf-engine), which have the fields of the ROS 2 messages.

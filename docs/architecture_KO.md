@@ -72,6 +72,8 @@ sequenceDiagram
 
 회전 벡터를 빼고도 앱이 또 4001 로 닫으면 노드는 두 요청을 번갈아 한다: 이 폰에는 자이로나 가속도계가 없는 것이다.
 
+노드는 `LifecycleNode` 다: 연결되어 휴대폰의 데이터가 처음 오면 `active`, 연결이 없으면 `inactive`, 사람이 끄면 켤 때까지 `inactive`. 연결은 있는데 조용해지면 `active` 그대로이고 `diagnostics` 가 경고한다.
+
 ## 메시지
 
 앱이 보내는 것: [메시지](messages_KO.md). 이 저장소는 srf 메시지를 정의하지 않는다: [srf-engine](https://github.com/dooboostore-robotics/srf-engine) 의 `Imu`, `NavSatFix`, `DiagnosticArray` 를 내고, 필드는 ROS 2 메시지와 같다.

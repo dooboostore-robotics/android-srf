@@ -31,7 +31,7 @@ double length(const srf_engine::msgs::Vector3& v) { return std::hypot(v.x, v.y, 
 }  // namespace
 
 SensorServerNode::SensorServerNode(srf_engine::Context& context, std::string name, std::map<std::string, srf_engine::ParamValue> parameters)
-    : Node(context, std::move(name), std::move(parameters)),
+    : LifecycleNode(context, std::move(name), std::move(parameters)),
       enable_imu_(declare_parameter<bool>("enable_imu", true, nullptr, [this](const bool&) {
         std::lock_guard<std::mutex> lock(mutex_);
         counts_.at.fill(this->now());  // just switched on: give it data_timeout before it is missed
@@ -50,16 +50,47 @@ SensorServerNode::SensorServerNode(srf_engine::Context& context, std::string nam
   data_timeout_ = declare_parameter<double>("data_timeout", 1.0, positive);
   diagnostics_name_ = declare_parameter<std::string>("diagnostics_name", "Android");
   reported_at_ = now();
-  socket_.start([this] { return sensor_server::path(orientation_); }, [this] { read_messages(); });
-  enable_gps_ = declare_parameter<bool>("enable_gps", false, nullptr, [this](const bool& on) { switch_gps(on); });
-  if (enable_gps_) switch_gps(true);
+  enable_gps_ = declare_parameter<bool>("enable_gps", false, nullptr, [this](const bool& on) {
+    if (get_current_state().id != State::PRIMARY_STATE_UNCONFIGURED) switch_gps(on);  // else on_configure takes the new value
+  });
   diagnostics_timer_ = create_timer(period, [this] { publish_diagnostics(); });
+  create_wall_timer(0.1, [this] { follow_device(there(), there() ? "data comes" : trouble()); });
+  autostart();
+}
+
+SensorServerNode::CallbackReturn SensorServerNode::on_configure(const State&) {
+  socket_.start([this] { return sensor_server::path(orientation_); }, [this] {
+    read_messages();
+    imu_there_ = false;
+  });
+  if (enable_gps_) switch_gps(true);
+  return CallbackReturn::SUCCESS;
+}
+
+SensorServerNode::CallbackReturn SensorServerNode::on_activate(const State&) {
+  if (there()) return CallbackReturn::SUCCESS;
+  set_reason(trouble());
+  return CallbackReturn::FAILURE;  // active when data comes
+}
+
+SensorServerNode::CallbackReturn SensorServerNode::on_cleanup(const State&) {
+  switch_gps(false);
+  socket_.stop();
+  return CallbackReturn::SUCCESS;
+}
+
+std::string SensorServerNode::trouble() const {
+  const std::string why = socket_.trouble();
+  return !why.empty() ? why : socket_.is_connected() ? "connected, waiting for data" : "connecting";
+}
+
+void SensorServerNode::came(std::atomic<bool>& stream) {
+  if (stream.exchange(true)) return;
+  follow_device(true, "data comes");  // here, not in the timer: the first message goes out too
 }
 
 SensorServerNode::~SensorServerNode() {
-  shutdown();  // first: the closed connection is no fault to report
-  switch_gps(false);
-  socket_.stop();
+  shutdown();  // the closed connection is no fault to report: on_cleanup closes it after the timers have ended
 }
 
 void SensorServerNode::switch_gps(bool on) {
@@ -69,12 +100,16 @@ void SensorServerNode::switch_gps(bool on) {
     std::lock_guard<std::mutex> lock(mutex_);
     counts_.gps_at = now();
   }
-  gps_socket_.start([] { return std::string(sensor_server::kGpsPath); }, [this] { read_fixes(); });
+  gps_socket_.start([] { return std::string(sensor_server::kGpsPath); }, [this] {
+    read_fixes();
+    gps_there_ = false;
+  });
 }
 
 void SensorServerNode::read_fixes() {
   std::string message;
   while (gps_socket_.read(message)) {
+    came(gps_there_);
     const double arrived = now();
     auto fix = sensor_server::parse_gps(message);
     {
@@ -97,6 +132,7 @@ void SensorServerNode::read_messages() {
   sensor_server::ImuAssembler assembler(orientation_);
   std::string message;
   while (socket_.read(message)) {
+    came(imu_there_);
     if (enable_imu_) {
       on_message(message, assembler);
     } else {
