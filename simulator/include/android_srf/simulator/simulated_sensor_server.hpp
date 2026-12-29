@@ -1,7 +1,7 @@
 #pragma once
 // A simulated Android phone that runs the SensorServer app, fixed to a robot of srf-simulator. It has no node of its own:
 // the real SensorServerNode connects to its WebSocket server, so protocol, clock and reconnects are the real ones.
-//   sim::SimulatedSensorServer phone;           // must outlive the Simulator
+//   simulator::SimulatedSensorServer phone;           // must outlive the Simulator
 //   simulator.add_plugin(phone);                // or attach(): needs the robot's CameraMount (its true pose)
 //   SensorServerNode node(context, "sensor_server", {{"port", phone.port()}});
 // Gyroscope, accelerometer and rotation vector, and a GPS fix each second on the connection for it. Noise, clock, delay and where it sits: options.phone (srf-simulator's
@@ -15,13 +15,13 @@
 #include <random>
 #include <string>
 
-#include "android_srf/sim/fake_phone.hpp"
+#include "android_srf/simulator/fake_phone.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_simulator/mounts/camera_mount.hpp"
 #include "srf_simulator/sensors/phone_imu.hpp"
 #include "srf_simulator/sim_plugin.hpp"
 
-namespace android_srf::sim {
+namespace android_srf::simulator {
 
 struct SimulatedSensorServerOptions {
   srf_simulator::sensors::PhoneImuOptions phone = [] {
@@ -74,4 +74,4 @@ class SimulatedSensorServer final : public srf_simulator::SimPlugin {
   FakePhone server_;  // last: its threads use the rest
 };
 
-}  // namespace android_srf::sim
+}  // namespace android_srf::simulator

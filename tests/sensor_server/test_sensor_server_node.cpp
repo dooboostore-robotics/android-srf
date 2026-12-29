@@ -11,15 +11,15 @@
 #include <vector>
 
 #include "android_srf/nodes/sensor_server/sensor_server_node.hpp"
-#include "android_srf/sim/fake_phone.hpp"
-#include "android_srf/sim/sensor_server_messages.hpp"
+#include "android_srf/simulator/fake_phone.hpp"
+#include "android_srf/simulator/sensor_server_messages.hpp"
 #include "srf_engine/context.hpp"
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/parameter_rpc.hpp"
 #include "test_framework.hpp"
 
-using namespace android_srf::sim;
-using android_srf::sim::sensor_server::reading;
+using namespace android_srf::simulator;
+using android_srf::simulator::sensor_server::reading;
 
 namespace msgs = srf_engine::msgs;
 using Connection = FakePhone::Connection;
@@ -177,7 +177,7 @@ SRF_TEST(sensor_server_node_opens_the_gps_only_while_it_is_enabled) {
     if (connection.path != "/gps") return stream(connection, 200.0);
     ++open;
     for (int i = 0; !connection.done(); ++i) {
-      if (!connection.send(text(android_srf::sim::sensor_server::fix(kStart + i * 20'000'000LL, {45.5, 10.25, 120.0}, {3.0, 6.0})))) break;
+      if (!connection.send(text(android_srf::simulator::sensor_server::fix(kStart + i * 20'000'000LL, {45.5, 10.25, 120.0}, {3.0, 6.0})))) break;
       std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
     --open;

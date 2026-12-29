@@ -142,7 +142,7 @@ You should see `100% tests passed, 0 tests failed out of 1` (`android_srf_tests`
 SRF_TEST_FILTER=sensor_server_node ./build/android_srf_tests
 ```
 
-This runs `SensorServerNode` against a stand-in for the phone ([sim/include/android_srf/sim/fake_phone.hpp](sim/include/android_srf/sim/fake_phone.hpp), a WebSocket server) and checks that it publishes the IMU, loses nothing at 200 Hz, is switched off and on while it runs, opens the GPS only while it is enabled, connects again, does without a rotation vector, says what is wrong, and ends quickly. You should see ten `[ OK ] sensor_server_node_…` lines, the measured arrival interval, and `all tests passed (10 ran)`. With a phone, follow [On the phone](#on-the-phone) and create the node as shown in [Use it in your srf project](#use-it-in-your-srf-project).
+This runs `SensorServerNode` against a stand-in for the phone ([simulator/include/android_srf/simulator/fake_phone.hpp](simulator/include/android_srf/simulator/fake_phone.hpp), a WebSocket server) and checks that it publishes the IMU, loses nothing at 200 Hz, is switched off and on while it runs, opens the GPS only while it is enabled, connects again, does without a rotation vector, says what is wrong, and ends quickly. You should see ten `[ OK ] sensor_server_node_…` lines, the measured arrival interval, and `all tests passed (10 ran)`. With a phone, follow [On the phone](#on-the-phone) and create the node as shown in [Use it in your srf project](#use-it-in-your-srf-project).
 
 ### 7. Use it in your project
 
@@ -330,20 +330,20 @@ This repo's own `CMakeLists.txt` also ends with `add_subdirectory(viz)`, which b
 
 ## Simulator
 
-`sim/` has a phone for [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator): `android_srf::sim::SimulatedSensorServer`. It is fixed to a robot of the simulation and sends its IMU the way the app does (JSON from a WebSocket server on 127.0.0.1), so the real `SensorServerNode` connects to it: protocol, clock mapping, reconnects and switches are the real ones. It sends the IMU, and a GPS fix each second on the connection for it.
+`simulator/` has a phone for [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator): `android_srf::simulator::SimulatedSensorServer`. It is fixed to a robot of the simulation and sends its IMU the way the app does (JSON from a WebSocket server on 127.0.0.1), so the real `SensorServerNode` connects to it: protocol, clock mapping, reconnects and switches are the real ones. It sends the IMU, and a GPS fix each second on the connection for it.
 
 ```cmake
-add_subdirectory(<path>/android-srf/sim ${CMAKE_CURRENT_BINARY_DIR}/android_srf_sim)  # after srf-simulator
-target_link_libraries(my_simulator PRIVATE android_srf::sim)
+add_subdirectory(<path>/android-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/android_srf_simulator)  # after srf-simulator
+target_link_libraries(my_simulator PRIVATE android_srf::simulator)
 ```
 
 ```cpp
 #include "android_srf/nodes/sensor_server/sensor_server_node.hpp"
-#include "android_srf/sim/simulated_sensor_server.hpp"
+#include "android_srf/simulator/simulated_sensor_server.hpp"
 
-android_srf::sim::SimulatedSensorServerOptions options;
+android_srf::simulator::SimulatedSensorServerOptions options;
 options.phone.rpy = {1.5708, 0.0, 1.5708};      // how it is mounted, seen from the robot's base (rad)
-android_srf::sim::SimulatedSensorServer phone(options);  // must outlive the simulator
+android_srf::simulator::SimulatedSensorServer phone(options);  // must outlive the simulator
 simulator.add_plugin(phone);                    // or phone.attach(...) a CameraMount
 android_srf::SensorServerNode node(context, "sensor_server", {{"port", phone.port()}});
 ```
@@ -361,7 +361,7 @@ android_srf::SensorServerNode node(context, "sensor_server", {{"port", phone.por
 | Orientation | true tilt, constant heading error of σ 10°; the world's x is east, y north | assumed |
 | GPS | the robot's true position around `options.gps_origin` (45° N 10° E, 100 m), with an error that wanders within about a minute: σ 3 m across, 6 m up | assumed: open sky |
 
-All of these are options (`options.phone`: srf-simulator's `sensors/phone_imu.hpp`); `noisy = false` switches the noise off. The same seed gives the same values. The stamps of `imu/data` were a constant 10 ms late from 0.3 to 5 times real time (measured then, 2026-12-22); at 20 times, a hiccup of the computer of 50 ms is a whole second for the node and can throw single stamps off. `sim/` is built only where srf-simulator has that header.
+All of these are options (`options.phone`: srf-simulator's `sensors/phone_imu.hpp`); `noisy = false` switches the noise off. The same seed gives the same values. The stamps of `imu/data` were a constant 10 ms late from 0.3 to 5 times real time (measured then, 2026-12-22); at 20 times, a hiccup of the computer of 50 ms is a whole second for the node and can throw single stamps off. `simulator/` is built only where srf-simulator has that header.
 
 ## Adding another app
 
@@ -374,7 +374,7 @@ include/android_srf/  web_socket_client.hpp  clock_offset.hpp   any app
                       nodes/sensor_server/                      one folder per app: sensor_server_node.hpp  sensor_server_protocol.hpp  imu_assembler.hpp
 src/                  the same
 tests/                test_web_socket_client.cpp  test_clock_offset.cpp  sensor_server/
-sim/                  simulated phone for srf-simulator, and the fake (fake_phone.hpp) the tests use — see "Simulator"
+simulator/                  simulated phone for srf-simulator, and the fake (fake_phone.hpp) the tests use — see "Simulator"
 viz/                  viewer plugins: core/ qt/ tui/ web/ — see "Viewer plugins"
 ```
 

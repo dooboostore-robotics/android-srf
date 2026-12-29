@@ -21,7 +21,7 @@
 #include "srf_engine/util/base64.hpp"
 #include "srf_engine/util/hash.hpp"
 
-namespace android_srf::sim {
+namespace android_srf::simulator {
 
 // One frame as a server sends it. first = FIN bit and opcode
 inline std::string frame(int first, const std::string& payload) {
@@ -173,4 +173,4 @@ class FakePhone {
   std::thread thread_;
 };
 
-}  // namespace android_srf::sim
+}  // namespace android_srf::simulator

@@ -11,6 +11,7 @@ Not yet tried with a real Android phone: tested against a stand-in for the app.
 
 ### Changed
 
+- **Breaking**: the folder `sim/` is `simulator/` (`android_srf/simulator/`, target `android_srf::simulator`, namespace `simulator`).
 - The web plugin is written in TypeScript with SWC (`viz/web/front/*.ts`) and built into one file, `artifacts/viz/web/android_srf.js`, served as `/android_srf.js` (was `/plugins/android.js`). It looks and works as before, and needs a srf-viz that serves `/swc.js`.
 - The texts of the viewer plugins are in `artifacts/lang/`, one file per language, and shown in the language of the viewer (see "Texts in other languages" of srf-engine).
 - `WebSocketClient` pings the app after a second of silence: a connection that has nothing to say stays, one that is dead still ends after 3 s.

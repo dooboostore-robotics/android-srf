@@ -142,7 +142,7 @@ ctest --test-dir build --output-on-failure
 SRF_TEST_FILTER=sensor_server_node ./build/android_srf_tests
 ```
 
-`SensorServerNode` 를 가짜 폰 ([sim/include/android_srf/sim/fake_phone.hpp](sim/include/android_srf/sim/fake_phone.hpp), WebSocket 서버) 에 연결해 돌린다. IMU 를 내는지, 200 Hz 에서 하나도 안 빠지는지, 도는 동안 꺼지고 켜지는지, GPS 는 켠 동안만 여는지, 끊기면 다시 붙는지, 방향 센서 없이도 되는지, 잘못된 것을 알려 주는지, 바로 끝나는지 확인한다. `[ OK ] sensor_server_node_…` 열 줄과 잰 도착 간격, `all tests passed (10 ran)` 이 나와야 한다. 폰이 있으면 [폰에서 할 일](#폰에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 노드를 만든다.
+`SensorServerNode` 를 가짜 폰 ([simulator/include/android_srf/simulator/fake_phone.hpp](simulator/include/android_srf/simulator/fake_phone.hpp), WebSocket 서버) 에 연결해 돌린다. IMU 를 내는지, 200 Hz 에서 하나도 안 빠지는지, 도는 동안 꺼지고 켜지는지, GPS 는 켠 동안만 여는지, 끊기면 다시 붙는지, 방향 센서 없이도 되는지, 잘못된 것을 알려 주는지, 바로 끝나는지 확인한다. `[ OK ] sensor_server_node_…` 열 줄과 잰 도착 간격, `all tests passed (10 ran)` 이 나와야 한다. 폰이 있으면 [폰에서 할 일](#폰에서-할-일)을 따라 하고, [srf 프로젝트에서 사용하기](#srf-프로젝트에서-사용하기)에 나온 대로 노드를 만든다.
 
 ### 7. 내 프로젝트에서 사용하기
 
@@ -330,20 +330,20 @@ target_link_libraries(my_viz_web PRIVATE android_srf::viz_web)   # 또는 androi
 
 ## 시뮬레이터
 
-`sim/` 에는 [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 용 폰 `android_srf::sim::SimulatedSensorServer` 이 있다. 시뮬레이션의 로봇에 붙어 앱과 같은 방식으로 IMU 를 보내므로 (127.0.0.1 의 WebSocket 서버가 보내는 JSON) 진짜 `SensorServerNode` 가 거기에 연결한다: 프로토콜 · 시계 맞추기 · 다시 연결하기 · 켜고 끄기가 모두 진짜와 같다. IMU 와, 따로 둔 연결로 1초마다 GPS 위치를 보낸다.
+`simulator/` 에는 [srf-simulator](https://github.com/dooboostore-robotics/srf-simulator) 용 폰 `android_srf::simulator::SimulatedSensorServer` 이 있다. 시뮬레이션의 로봇에 붙어 앱과 같은 방식으로 IMU 를 보내므로 (127.0.0.1 의 WebSocket 서버가 보내는 JSON) 진짜 `SensorServerNode` 가 거기에 연결한다: 프로토콜 · 시계 맞추기 · 다시 연결하기 · 켜고 끄기가 모두 진짜와 같다. IMU 와, 따로 둔 연결로 1초마다 GPS 위치를 보낸다.
 
 ```cmake
-add_subdirectory(<path>/android-srf/sim ${CMAKE_CURRENT_BINARY_DIR}/android_srf_sim)  # srf-simulator 다음에
-target_link_libraries(my_simulator PRIVATE android_srf::sim)
+add_subdirectory(<path>/android-srf/simulator ${CMAKE_CURRENT_BINARY_DIR}/android_srf_simulator)  # srf-simulator 다음에
+target_link_libraries(my_simulator PRIVATE android_srf::simulator)
 ```
 
 ```cpp
 #include "android_srf/nodes/sensor_server/sensor_server_node.hpp"
-#include "android_srf/sim/simulated_sensor_server.hpp"
+#include "android_srf/simulator/simulated_sensor_server.hpp"
 
-android_srf::sim::SimulatedSensorServerOptions options;
+android_srf::simulator::SimulatedSensorServerOptions options;
 options.phone.rpy = {1.5708, 0.0, 1.5708};      // 로봇의 기준에서 본 붙인 각도 (rad)
-android_srf::sim::SimulatedSensorServer phone(options);  // 시뮬레이터보다 오래 살아야 한다
+android_srf::simulator::SimulatedSensorServer phone(options);  // 시뮬레이터보다 오래 살아야 한다
 simulator.add_plugin(phone);                    // 또는 phone.attach(...) 로 CameraMount 에
 android_srf::SensorServerNode node(context, "sensor_server", {{"port", phone.port()}});
 ```
@@ -361,7 +361,7 @@ android_srf::SensorServerNode node(context, "sensor_server", {{"port", phone.por
 | 방향 | 기울기는 참값, 방위는 일정한 오차 (σ 10°). 월드의 x 가 동쪽, y 가 북쪽 | 가정 |
 | GPS | 로봇의 참 위치를 `options.gps_origin` (북위 45°, 동경 10°, 100 m) 둘레에 놓은 것. 오차는 1분쯤에 걸쳐 떠돈다: 옆으로 σ 3 m, 위로 6 m | 가정: 하늘이 트인 곳 |
 
-모두 옵션이다 (`options.phone`: srf-simulator 의 `sensors/phone_imu.hpp`). `noisy = false` 면 잡음이 꺼진다. seed 가 같으면 값도 같다. `imu/data` 의 시각은 0.3 배속에서 5 배속까지 늘 10 ms 늦었다 (2026-12-22 에 잰 값). 20 배속에서는 컴퓨터가 50 ms 만 멈칫해도 노드에게는 1 초라 시각 하나가 튈 수 있다. `sim/` 은 srf-simulator 에 그 헤더가 있을 때만 빌드된다.
+모두 옵션이다 (`options.phone`: srf-simulator 의 `sensors/phone_imu.hpp`). `noisy = false` 면 잡음이 꺼진다. seed 가 같으면 값도 같다. `imu/data` 의 시각은 0.3 배속에서 5 배속까지 늘 10 ms 늦었다 (2026-12-22 에 잰 값). 20 배속에서는 컴퓨터가 50 ms 만 멈칫해도 노드에게는 1 초라 시각 하나가 튈 수 있다. `simulator/` 은 srf-simulator 에 그 헤더가 있을 때만 빌드된다.
 
 ## 다른 앱 붙이기
 
@@ -374,7 +374,7 @@ include/android_srf/  web_socket_client.hpp  clock_offset.hpp   앱과 상관없
                       nodes/sensor_server/                      앱마다 폴더 하나: sensor_server_node.hpp  sensor_server_protocol.hpp  imu_assembler.hpp
 src/                  같은 짜임
 tests/                test_web_socket_client.cpp  test_clock_offset.cpp  sensor_server/
-sim/                  srf-simulator 용 가짜 폰, 테스트도 쓰는 대역 (fake_phone.hpp) — "시뮬레이터" 참고
+simulator/                  srf-simulator 용 가짜 폰, 테스트도 쓰는 대역 (fake_phone.hpp) — "시뮬레이터" 참고
 viz/                  뷰어 플러그인: core/ qt/ tui/ web/ — "뷰어 플러그인" 참고
 ```
 

@@ -43,7 +43,7 @@ if(ANDROID_SRF_BUILD_TESTS)
     tests/sensor_server/test_imu_assembler.cpp
     tests/sensor_server/test_sensor_server_node.cpp
     ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
-  target_include_directories(android_srf_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/sim/include)  # the fake phone
+  target_include_directories(android_srf_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/simulator/include)  # the fake phone
   target_link_libraries(android_srf_tests PRIVATE android_srf::android_srf)
   target_compile_options(android_srf_tests PRIVATE -Wall -Wextra -Wpedantic)
   add_test(NAME android_srf_tests COMMAND android_srf_tests)

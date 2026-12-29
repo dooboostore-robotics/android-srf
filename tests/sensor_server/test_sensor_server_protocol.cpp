@@ -2,11 +2,11 @@
 #include <string>
 
 #include "android_srf/nodes/sensor_server/sensor_server_protocol.hpp"
-#include "android_srf/sim/sensor_server_messages.hpp"
+#include "android_srf/simulator/sensor_server_messages.hpp"
 #include "test_framework.hpp"
 
 namespace server = android_srf::sensor_server;
-using android_srf::sim::sensor_server::reading;
+using android_srf::simulator::sensor_server::reading;
 
 SRF_TEST(sensor_server_path_names_the_sensors) {
   CHECK_EQ(std::string("/sensors/connect?types=%5B%22android.sensor.gyroscope%22%2C%22android.sensor.accelerometer%22%2C%22android.sensor.rotation_vector%22%5D"), server::path(true));
@@ -62,7 +62,7 @@ SRF_TEST(sensor_server_refuses_what_cannot_be) {
 
 SRF_TEST(sensor_server_fixes_are_decoded) {
   using srf_engine::msgs::NavSatFix;
-  const auto fix = server::parse_gps(android_srf::sim::sensor_server::fix(5'500'000'000, {45.5, -10.25, 120.0}, {1.51 * 3.0, 6.0}));
+  const auto fix = server::parse_gps(android_srf::simulator::sensor_server::fix(5'500'000'000, {45.5, -10.25, 120.0}, {1.51 * 3.0, 6.0}));
   CHECK(fix.has_value());
   if (fix) {
     CHECK_NEAR(5.5, fix->header.stamp, 1e-9);

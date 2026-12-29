@@ -27,7 +27,7 @@ flowchart LR
 | joining | `nodes/sensor_server/imu_assembler.*` | One `Imu` per gyroscope reading; the others are interpolated to its time |
 | connection | `web_socket_client.*` | Any app: handshake, frames, pings, tries again a second after the connection ended |
 | clock | `clock_offset.*` | Any app: phone time → local time. One for the gyroscope, one for the GPS |
-| simulated phone | `sim/` | Speaks the same messages from a server on this computer |
+| simulated phone | `simulator/` | Speaks the same messages from a server on this computer |
 | viewers | `viz/` | Web, Qt and terminal plugins; only topics and the parameter service |
 
 ## Threads

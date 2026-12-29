@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <string>
 
-namespace android_srf::sim::sensor_server {
+namespace android_srf::simulator::sensor_server {
 
 // timestamp: ns, the phone's clock
 inline std::string reading(const std::string& type, std::int64_t timestamp, const std::string& values) {
@@ -23,4 +23,4 @@ inline std::string fix(std::int64_t timestamp, const std::array<double, 3>& plac
   return text;
 }
 
-}  // namespace android_srf::sim::sensor_server
+}  // namespace android_srf::simulator::sensor_server

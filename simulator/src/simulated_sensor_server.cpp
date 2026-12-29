@@ -1,4 +1,4 @@
-#include "android_srf/sim/simulated_sensor_server.hpp"
+#include "android_srf/simulator/simulated_sensor_server.hpp"
 
 #include <array>
 #include <cmath>
@@ -6,11 +6,11 @@
 #include <random>
 #include <utility>
 
-#include "android_srf/sim/sensor_server_messages.hpp"
+#include "android_srf/simulator/sensor_server_messages.hpp"
 #include "srf_engine/math.hpp"
 #include "srf_simulator/runner.hpp"
 
-namespace android_srf::sim {
+namespace android_srf::simulator {
 
 namespace msgs = srf_engine::msgs;
 
@@ -39,7 +39,7 @@ SimulatedSensorServer::SimulatedSensorServer(SimulatedSensorServerOptions option
 
 void SimulatedSensorServer::initialize(srf_simulator::SimHost& host, srf_simulator::RobotSlot& robot) {
   attach(robot.mount<srf_simulator::mounts::CameraMount>());
-  if (mount_ == nullptr) std::fprintf(stderr, "[android_srf::sim] the robot has no CameraMount - the phone sends nothing\n");
+  if (mount_ == nullptr) std::fprintf(stderr, "[android_srf::simulator] the robot has no CameraMount - the phone sends nothing\n");
   host.runner().add_listener([this](srf_simulator::World& world) { step(world.time()); });
 }
 
@@ -119,4 +119,4 @@ void SimulatedSensorServer::talk(const FakePhone::Connection& connection, Line& 
   if (line.visits == visit) line.connected = false;
 }
 
-}  // namespace android_srf::sim
+}  // namespace android_srf::simulator
