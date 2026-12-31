@@ -3,8 +3,8 @@ import { elementDefine, onConnectedAfter, onConnectedBody, query } from '@dooboo
 
 export interface AndroidView extends HTMLElement {
   /** set before the element is on the page */
-  chart: HTMLElementTagNameMap['srf-time-chart'];
-  attitude: HTMLElementTagNameMap['srf-attitude'];
+  chart: HTMLElementTagNameMap['srf-viz-time-chart'];
+  attitude: HTMLElementTagNameMap['srf-viz-attitude'];
   /** the line at the top */
   show(now: string): void;
 }

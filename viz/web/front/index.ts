@@ -28,7 +28,7 @@ type Results = { results?: { successful: boolean; reason?: string }[] };
 type AndroidHost = {
   onTopic(name: 'diagnostics', callback: (message: Diagnostics) => void): () => void;
   rpc(method: 'params/set', params: { node: string; parameters: Record<string, unknown> }): Promise<Results>;
-} & Parameters<HTMLElementTagNameMap['srf-topic-picker']['start']>[0];
+} & Parameters<HTMLElementTagNameMap['srf-viz-topic-picker']['start']>[0];
 
 function android(host: AndroidHost) {
   // ---- the device's last status: the panel, the tab and its notice all read it here ----
@@ -53,7 +53,7 @@ function android(host: AndroidHost) {
   // ---- main tab: the graphs, the attitude ----
   const view = host.addView({ id: 'android', title: 'Android' });
   const tab = document.createElement(defineAndroidView(window)) as AndroidView;
-  const chart = document.createElement('srf-time-chart'), phone = document.createElement('srf-attitude');
+  const chart = document.createElement('srf-viz-time-chart'), phone = document.createElement('srf-viz-attitude');
   phone.box = [0.5, 1, 0.07];
   tab.chart = chart;
   tab.attitude = phone;
@@ -74,8 +74,8 @@ function android(host: AndroidHost) {
     if (imu.available === false) return t('android-srf.android.nobody_publishes_now_choose_another_2', imu.topic, 'Android');
     return Number(get('imu_rate')) > 0 ? '' : latest!.message;
   };
-  const pick = (options: Parameters<HTMLElementTagNameMap['srf-topic-picker']['start']>[1]) => {  // settings: which topics this tab reads, above the switches
-    const picker = document.createElement('srf-topic-picker');
+  const pick = (options: Parameters<HTMLElementTagNameMap['srf-viz-topic-picker']['start']>[1]) => {  // settings: which topics this tab reads, above the switches
+    const picker = document.createElement('srf-viz-topic-picker');
     picker.start(host, { qos: 'sensor', ...options });
     panel.pickers.push(picker);
     return picker;
