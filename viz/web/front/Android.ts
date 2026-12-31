@@ -1,4 +1,4 @@
-// <srf-android>: what the phone says about itself, as index.ts hands it over, the topics to read and one button per kind of data. It only says which one was pressed
+// <android-srf-panel>: what the phone says about itself, as AndroidPlugin.ts hands it over, the topics to read and one button per kind of data. It only says which one was pressed
 import { elementDefine, eventClickDelegateLight, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
 import { setLevel } from 'srf-viz/util';
@@ -24,7 +24,7 @@ export interface Android extends HTMLElement {
 const LEVELS = ['ok', 'warn', 'bad'];
 
 export default (w: Window) => {
-  const tagName = 'srf-android';
+  const tagName = 'android-srf-panel';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
@@ -41,8 +41,8 @@ export default (w: Window) => {
       const row = (name: string, label: SrfViz.Said) => `<div class="field"><label>${label}</label><div class="value" data-value="${name}"></div></div>`;
       return `
         <style>
-          srf-android { display: contents; }
-          srf-android :is([data-value$=_rate], [data-value=turning], [data-value=acceleration]) { font-weight: 600; }
+          android-srf-panel { display: contents; }
+          android-srf-panel :is([data-value$=_rate], [data-value=turning], [data-value=acceleration]) { font-weight: 600; }
         </style>
         ${row('status', t('android-srf.android.status'))}
         ${STREAMS.map(([key, , label]) => row(key, label)).join('')}

@@ -1,4 +1,4 @@
-// <srf-android-view>: the main tab, the graphs and beside them how the phone is held. index.ts hands over the chart and the attitude
+// <android-srf-view>: the main tab, the graphs and beside them how the phone is held. AndroidPlugin.ts hands over the chart and the attitude
 import { elementDefine, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 
 export interface AndroidView extends HTMLElement {
@@ -10,7 +10,7 @@ export interface AndroidView extends HTMLElement {
 }
 
 export default (w: Window) => {
-  const tagName = 'srf-android-view';
+  const tagName = 'android-srf-view';
   if (w.customElements.get(tagName)) return tagName;
 
   @elementDefine(tagName, { window: w })
@@ -24,7 +24,7 @@ export default (w: Window) => {
     render() {
       return `
         <style>
-          srf-android-view { position:absolute; inset:0; display:flex; flex-direction:column; background:#0b0f15; }
+          android-srf-view { position:absolute; inset:0; display:flex; flex-direction:column; background:#0b0f15; }
           .android-bar { flex:none; display:flex; align-items:center; gap:14px; padding:8px 12px; background:#121821; border-bottom:1px solid #263041; color:#8e9bb0; font-size:12px; }
           .android-bar .title { color:#e8eef8; font-weight:600; white-space:nowrap; }
           .android-bar .now { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
