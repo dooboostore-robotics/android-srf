@@ -11,6 +11,7 @@ Not yet tried with a real Android phone: tested against a stand-in for the app.
 
 ### Changed
 
+- The texts of the viewer plugins are in `configs/lang/` (were in `artifacts/lang/`). A plugin gives the folder to the viewer (`add_lang` of srf-viz), so they are read at start and not built in.
 - Terminal: the tab calls through `ServiceService` (needs the srf-viz with `core/services/`).
 - Web: the panel and the tab are classes, one a file, given as `export default` (`SrfViz.PluginDefinition` of srf-viz); the elements are `<android-srf-panel>` and `<android-srf-view>`. They look and work as before.
 - `SensorServerNode` is a `LifecycleNode` (srf-engine): active with the first data of the phone, inactive while there is no connection, and it can be switched off with `sensor_server/change_state`. It starts by itself as before.

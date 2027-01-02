@@ -151,6 +151,7 @@ void AndroidQtPlugin::toggle(std::size_t stream) {
 }
 
 void AndroidQtPlugin::initialize(srf_viz::qt::VizHost& host) {
+  host.add_lang(ANDROID_SRF_LANG);
   host_ = &host;
   host.model().node().subscribe<srf_engine::msgs::DiagnosticArray>(
       "diagnostics",

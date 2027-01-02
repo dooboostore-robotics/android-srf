@@ -14,6 +14,7 @@ AndroidTuiPlugin::AndroidTuiPlugin(std::string status_name, std::string node, st
 AndroidTuiPlugin::~AndroidTuiPlugin() = default;
 
 void AndroidTuiPlugin::install(srf_viz::tui::App& app) {
+  app.add_lang(ANDROID_SRF_LANG);
   status_ = std::make_unique<srf_viz::core::DeviceStatus>(app.store(), status_name_);
   const srf_viz::core::DeviceStatus& status = *status_;
   app.navigator().route("android", [&status, &app, node = node_](const srf_viz::core::Params&) { return std::make_unique<AndroidPage>(status, app, node); });

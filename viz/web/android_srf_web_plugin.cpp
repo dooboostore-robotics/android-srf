@@ -40,6 +40,7 @@ AndroidWebPlugin::AndroidWebPlugin(const std::string& status_name, const std::st
 
 void AndroidWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   host.add_www(ANDROID_SRF_VIZ_WEB_WWW);
+  host.add_lang(ANDROID_SRF_LANG);
   host.add_topic({imu_topic_, srf_engine::net::Kind::Imu, srf_engine::QOS_SENSOR_DATA});  // the graphs
   host.add_topic({gps_topic_, srf_engine::net::Kind::NavSatFix, srf_engine::QOS_SENSOR_DATA});
 }
